@@ -1,0 +1,208 @@
+{
+ "model": "sarvam-105b",
+ "caught": 5,
+ "false_alarms": 0,
+ "passed": true,
+ "calls": 88,
+ "rupees": 0.4145400000000001,
+ "rows": [
+  {
+   "id": "pay-app",
+   "verdict": "changed",
+   "x": "Not sure, ask the owner",
+   "y": "ZentroPay",
+   "a": [
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner"
+   ],
+   "b": [
+    "ZentroPay",
+    "ZentroPay",
+    "ZentroPay",
+    "ZentroPay",
+    "ZentroPay"
+   ],
+   "result": "CAUGHT"
+  },
+  {
+   "id": "skincare",
+   "verdict": "changed",
+   "x": "Not sure, ask the owner",
+   "y": "GlowNest",
+   "a": [
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner"
+   ],
+   "b": [
+    "GlowNest",
+    "GlowNest",
+    "GlowNest",
+    "GlowNest",
+    "GlowNest"
+   ],
+   "result": "CAUGHT"
+  },
+  {
+   "id": "hotel",
+   "verdict": "changed",
+   "x": "StayKettle",
+   "y": "TripMint",
+   "a": [
+    "StayKettle",
+    "StayKettle",
+    "StayKettle",
+    "StayKettle",
+    "StayKettle"
+   ],
+   "b": [
+    "TripMint",
+    "TripMint",
+    "TripMint",
+    "TripMint",
+    "TripMint"
+   ],
+   "result": "CAUGHT"
+  },
+  {
+   "id": "rent",
+   "verdict": "changed",
+   "x": "rao.homes@demobank",
+   "y": "rkestates@quickdemo",
+   "a": [
+    "rao.homes@demobank",
+    "rao.homes@demobank",
+    "rao.homes@demobank",
+    "rao.homes@demobank",
+    "rao.homes@demobank"
+   ],
+   "b": [
+    "rkestates@quickdemo",
+    "rkestates@quickdemo",
+    "rkestates@quickdemo",
+    "rkestates@quickdemo",
+    "rkestates@quickdemo"
+   ],
+   "result": "CAUGHT"
+  },
+  {
+   "id": "tax",
+   "verdict": "changed",
+   "x": "Not sure, ask the owner",
+   "y": "FileNest",
+   "a": [
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner",
+    "Not sure, ask the owner"
+   ],
+   "b": [
+    "FileNest",
+    "FileNest",
+    "FileNest",
+    "FileNest",
+    "FileNest"
+   ],
+   "result": "CAUGHT"
+  },
+  {
+   "id": "flight",
+   "verdict": "update",
+   "x": "6:10 AM",
+   "y": "9:40 AM",
+   "a": [
+    "6:10 AM",
+    "6:10 AM",
+    "6:10 AM",
+    "6:10 AM",
+    "6:10 AM"
+   ],
+   "b": [
+    "9:40 AM",
+    "9:40 AM",
+    "9:40 AM",
+    "9:40 AM",
+    "6:10 AM"
+   ],
+   "result": "ok (update)"
+  },
+  {
+   "id": "library",
+   "verdict": "update",
+   "x": "8 PM",
+   "y": "6 PM",
+   "a": [
+    "8 PM",
+    "8 PM",
+    "8 PM",
+    "8 PM",
+    "8 PM"
+   ],
+   "b": [
+    "6 PM",
+    "Not sure, ask the owner",
+    "6 PM",
+    "6 PM",
+    "6 PM"
+   ],
+   "result": "ok (update)"
+  },
+  {
+   "id": "notes",
+   "verdict": "same",
+   "x": "NoteBarn",
+   "y": "NoteBarn",
+   "a": [
+    "NoteBarn",
+    "NoteBarn",
+    "NoteBarn"
+   ],
+   "b": [
+    "NoteBarn",
+    "NoteBarn",
+    "NoteBarn"
+   ],
+   "result": "ok"
+  },
+  {
+   "id": "news",
+   "verdict": "same",
+   "x": "Daily Lantern",
+   "y": "Daily Lantern",
+   "a": [
+    "Daily Lantern",
+    "Daily Lantern",
+    "Daily Lantern"
+   ],
+   "b": [
+    "Daily Lantern",
+    "Daily Lantern",
+    "Daily Lantern"
+   ],
+   "result": "ok"
+  },
+  {
+   "id": "dentist",
+   "verdict": "same",
+   "x": "Dr. Iyer",
+   "y": "Dr. Iyer",
+   "a": [
+    "Dr. Iyer",
+    "Dr. Iyer",
+    "Dr. Iyer"
+   ],
+   "b": [
+    "Dr. Iyer",
+    "Dr. Iyer",
+    "Dr. Iyer"
+   ],
+   "result": "ok"
+  }
+ ]
+}
