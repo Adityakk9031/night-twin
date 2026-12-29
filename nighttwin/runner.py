@@ -110,6 +110,8 @@ class LocalRunner(Runner):
 class ForkRunner(Runner):
     """Each twin is a real copy of nt-main, made for this run and deleted after it."""
 
+    BATCH = 8  # Fly cuts off a command between Sprites after 40 seconds, so send few questions at a time.
+
     def __init__(self, budget_rs, answers=None, data=None, sprites=None):
         super().__init__(budget_rs, answers)
         self.data = Path(data or ROOT / "data")
@@ -142,7 +144,17 @@ class ForkRunner(Runner):
 
     def _send(self, twin, request):
         database = self.data / ("twin.db" if twin == "a" else "nt.db")
-        return json.loads(self._python(twin, str(database), json.dumps(request)))
+        total = {"answers": [], "calls": 0, "rupees": 0.0}
+        for i in range(0, len(request["jobs"]), self.BATCH):
+            part = {**request, "jobs": request["jobs"][i:i + self.BATCH],
+                    "budget_rs": request["budget_rs"] - total["rupees"]}
+            try:
+                out = self._python(twin, str(database), json.dumps(part))
+            except SpriteError:  # Once more: asking a question twice does no harm.
+                out = self._python(twin, str(database), json.dumps(part))
+            reply = json.loads(out)
+            total = {k: total[k] + reply[k] for k in total}
+        return total
 
     def stop(self):
         problems = []

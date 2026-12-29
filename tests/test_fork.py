@@ -37,6 +37,9 @@ class PretendFly:
             self.alive.remove(name)
             return httpx.Response(200, json={})
         out = self.rules if "policy" in body["argv"] else {"ids": self.ids[name]}
+        if body["argv"][-1].startswith("{"):
+            jobs = json.loads(body["argv"][-1])["jobs"]
+            out = {"answers": [j["number"] for j in jobs], "calls": len(jobs), "rupees": 0.01}
         return httpx.Response(200, json={"exit_status": 0, "truncated": False, "stderr": "", "stdout": json.dumps(out)})
 
 
@@ -86,3 +89,14 @@ def test_the_scrub_never_runs_on_another_sprite(name, tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="Refusing"):
         twin_module.become("a", tmp_path)
     assert (tmp_path / "nt.db").read_text() == "precious"
+
+
+def test_long_question_lists_are_sent_in_small_batches():
+    fly = PretendFly()
+    with ForkRunner(1, sprites=fly.sprites) as runner:
+        runner.start(MEMORIES)
+        fly.log.clear()
+        jobs = [{"question": "?", "options": ["X"], "number": n, "use": None} for n in range(23)]
+        assert runner.ask("a", jobs) == list(range(23))
+        assert fly.log == ["exec nt-twin-a"] * 3 and runner.calls == 23
+        assert runner.rupees == pytest.approx(0.03)
