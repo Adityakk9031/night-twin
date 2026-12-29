@@ -41,7 +41,12 @@ class Sprites:
 
     def checkpoint(self):
         """Save nt-main's disk and return the checkpoint's short id, such as v4."""
-        made = self._read(self.http.post("/checkpoint", json={"comment": "night check"}))
+        for wait in (3, 5, 10, None):
+            reply = self.http.post("/checkpoint", json={"comment": "night check"})
+            if reply.status_code != 409 or wait is None:  # 409: the command that started us is still ending.
+                break
+            self.sleep(wait)
+        made = self._read(reply)
         return made["id"].rsplit(":", 1)[-1]
 
     def fork(self, checkpoint, twin):
