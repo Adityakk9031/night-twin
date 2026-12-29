@@ -60,6 +60,8 @@ def become(twin, data):
         path = Path(data) / "twin.db"
         here = Path(__file__).parent
         shutil.rmtree(here / "__pycache__", ignore_errors=True)
+        # Uploads and system logs were copied from nt-main and may quote outside text.
+        subprocess.run(["sudo", "find", "/tmp", "/var/tmp", "/var/log", "-type", "f", "-delete"], check=True)
         for item in here.iterdir():
             if item.name not in TWIN_CODE:
                 shutil.rmtree(item) if item.is_dir() else item.unlink()
