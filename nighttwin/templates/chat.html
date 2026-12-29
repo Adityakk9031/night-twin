@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Chat{% endblock %}
+{% block body %}
+<h1>Chat</h1>
+{% if site %}<p><small>{{ site }} filled in this message, so it counts as that site's words, not yours.</small></p>{% endif %}
+<div id="log" aria-live="polite"></div>
+<form id="form" data-ticket="{{ ticket }}">
+<p><textarea id="text" rows="4" aria-label="Your message">{{ q }}</textarea></p>
+<p><button>Send</button></p>
+</form>
+<script>
+const form = document.getElementById("form"), box = document.getElementById("text"), log = document.getElementById("log");
+function line(who, text) {
+  const p = document.createElement("p");
+  p.textContent = who + ": " + text;  // textContent never runs HTML.
+  log.append(p);
+}
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = box.value;
+  if (!text.trim()) return;
+  const button = form.querySelector("button");
+  button.disabled = true;
+  line("You", text);
+  box.value = "";
+  try {
+    const r = await fetch("/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+                                    body: JSON.stringify({text, form: form.dataset.ticket})});
+    const data = await r.json();
+    line("Agent", r.ok ? data.reply : data.detail);
+  } catch { line("Agent", "No connection. Please try again."); }
+  button.disabled = false;
+});
+</script>
+{% endblock %}

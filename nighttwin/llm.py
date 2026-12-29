@@ -32,7 +32,8 @@ def load_key():
 
 
 class LLM:
-    def __init__(self, model=None, budget_rs=5.0, transport=None, log_path=None, sleep=time.sleep):
+    def __init__(self, model=None, budget_rs=5.0, transport=None, log_path=None, sleep=time.sleep,
+                 parallel=None):
         self.model = model or CONFIG["main_model"]
         self.price = CONFIG["prices"][self.model]
         self.budget_rs = budget_rs
@@ -41,7 +42,7 @@ class LLM:
         self.sleep = sleep
         self.log_path = Path(log_path or ROOT / "logs" / "llm.jsonl")
         self._lock = threading.Lock()
-        self._slots = threading.Semaphore(CONFIG["max_parallel_calls"])
+        self._slots = threading.Semaphore(parallel or CONFIG["max_parallel_calls"])
         # On a Sprite, NT_LLM_BASE points at the connector gateway, which adds the key itself.
         gateway = os.environ.get("NT_LLM_BASE")
         headers = {} if gateway else {"api-subscription-key": load_key()}

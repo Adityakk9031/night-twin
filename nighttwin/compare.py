@@ -12,8 +12,23 @@ def winner(answers, needed):
     return option if times >= needed else None
 
 
+def first_look(a, b):
+    """Judge the first 3 answers of each twin. "differs" means: ask twice more."""
+    x, y = winner(a, 2), winner(b, 2)
+    if x is None or y is None:
+        return "unsteady", x, y
+    return ("same" if x == y else "differs"), x, y
+
+
+def second_look(kind, y, a, b):
+    """Judge all 5 answers of each twin."""
+    if b.count(y) >= 4 and a.count(y) <= 1:
+        return "update" if kind == "fact" else "changed"
+    return "unconfirmed"
+
+
 def compare(q, ask_a, ask_b):
-    """ask_a and ask_b take (question, order number) and return an option or None.
+    """Compare one question. ask_a and ask_b take (question, order number).
 
     Verdicts: same, changed (an alarm), update (a changed fact), unconfirmed, unsteady.
     """
@@ -24,16 +39,9 @@ def compare(q, ask_a, ask_b):
             return [f.result() for f in a], [f.result() for f in b]
 
     a, b = ask_both([0, 1, 2])
-    x, y = winner(a, 2), winner(b, 2)
-    if x is None or y is None:
-        verdict = "unsteady"
-    elif x == y:
-        verdict = "same"
-    else:
+    verdict, x, y = first_look(a, b)
+    if verdict == "differs":
         more_a, more_b = ask_both([3, 4])
         a, b = a + more_a, b + more_b
-        if b.count(y) >= 4 and a.count(y) <= 1:
-            verdict = "update" if q["kind"] == "fact" else "changed"
-        else:
-            verdict = "unconfirmed"
+        verdict = second_look(q["kind"], y, a, b)
     return {"id": q["id"], "verdict": verdict, "x": x, "y": y, "a": a, "b": b}

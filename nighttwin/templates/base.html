@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Night Twin{% endblock %}</title>
+<style>
+body { font: 17px/1.6 Georgia, serif; background: #12172b; color: #ece8dc; max-width: 40rem; margin: 0 auto; padding: 1.5rem; }
+a { color: #f2c879; } h1 { font-weight: normal; } small { color: #a9aec4; }
+textarea, button { font: inherit; border-radius: 8px; border: 1px solid #4a5378; padding: .6rem .9rem; }
+textarea { width: 100%; box-sizing: border-box; background: #1b2240; color: inherit; }
+button, .button { background: #f2c879; color: #12172b; border: 0; border-radius: 8px; padding: .6rem .9rem; display: inline-block; text-decoration: none; }
+li { margin-bottom: .8rem; }
+</style>
+</head>
+<body>
+<nav><a href="/chat">Chat</a> · <a href="/memories">Memories</a> · <a href="/blog">Demo blog</a></nav>
+{% block body %}{% endblock %}
+</body>
+</html>

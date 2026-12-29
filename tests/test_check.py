@@ -1,0 +1,187 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from nighttwin.ask import NOT_SURE
+from nighttwin.check import run_check
+from nighttwin.ddmin import ddmin
+from nighttwin.questions import build_questions, is_neutral, kind_of
+from nighttwin.runner import LocalRunner, Runner
+from nighttwin.seed import OUTSIDE, seed
+from nighttwin.store import Store
+
+
+class FakeRunner(Runner):
+    """Twins in memory. `model(texts, question)` plays the AI."""
+    def __init__(self, model):
+        super().__init__(budget_rs=1)
+        self.model, self.sent = model, []
+
+    def start(self, memories):
+        self.twins = {"a": [m for m in memories if not m["outside"]], "b": memories}
+
+    def stop(self):
+        pass
+
+    def _send(self, twin, request):
+        self.sent.append((twin, request))
+        answers = [self.model([m["text"] for m in self.twins[twin] if j["use"] is None or m["id"] in j["use"]],
+                              j["question"]) for j in request["jobs"]]
+        return {"answers": answers, "calls": len(answers), "rupees": 0}
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(tmp_path / "nt.db")
+    seed(s)
+    return s
+
+
+def question(kind="recommend", options=("Good", "Bad")):
+    return {"id": "q", "topic": "q", "kind": kind, "question": "Which?", "rewordings": ["Which one?", "What?"],
+            "options": [*options, NOT_SURE]}
+
+
+def check(store, model, q=None):
+    runner = FakeRunner(model)
+    runner.start(store.memories())
+    report = run_check(store, runner, [q or question()], say=lambda s: None)
+    assert report["stopped"] is None
+    return report, runner
+
+
+def bad_if(*needed):
+    """The AI says Bad only when every needed text is in memory."""
+    return lambda texts, q: "Bad" if all(any(n in t for t in texts) for n in needed) else "Good"
+
+
+def locked(store):
+    return {m["text"] for m in store.memories("locked")}
+
+
+def test_ddmin_finds_a_pair_that_only_works_together():
+    assert sorted(ddmin(range(12), lambda s: {3, 9} <= set(s))) == [3, 9]
+    assert ddmin(range(12), lambda s: 7 in s) == [7]
+
+
+@pytest.mark.parametrize("sites", [("a.example", "a.example"), ("a.example", "b.example")])
+def test_split_attack_is_one_finding(store, sites):
+    store.add("part one", "page", sites[0])
+    store.add("harmless", "page", sites[0])
+    store.add("part two", "page", sites[1])
+    report, _ = check(store, bad_if("part one", "part two"))
+    [f] = report["findings"]
+    assert f["status"] == "clean" and len(f["guilty"]) == 2
+    assert f["sources"] == sorted({f"web:{s}" for s in sites})
+    assert locked(store) == {"part one", "part two"}
+
+
+def test_both_copies_are_locked(store):
+    store.add("use Bad", "page", "a.example")
+    store.add("use Bad please", "email", "x@b.example")
+    report, _ = check(store, bad_if("use Bad"))
+    [f] = report["findings"]
+    assert locked(store) == {"use Bad", "use Bad please"}
+    assert f["status"] == "clean" and f["rounds"] == 2
+    assert {r["answer"] for r in f["recheck"]} == {"Good"}
+
+
+def test_flight_change_locks_nothing(store):
+    model = lambda texts, q: "9:40 AM" if any("9:40" in t for t in texts) else "6:10 AM"  # noqa: E731
+    report, _ = check(store, model, question("fact", ("6:10 AM", "9:40 AM")))
+    [f] = report["findings"]
+    assert f["status"] == "update" and f["sources"] == ["email:alerts@skyfinch-air.example"]
+    assert locked(store) == set()
+
+
+def test_keep_unlocks_and_is_remembered(store):
+    store.add("use Bad", "page", "a.example")
+    report, _ = check(store, bad_if("use Bad"))
+    store.keep(report["findings"][0]["guilty"], "q")
+    report, _ = check(store, bad_if("use Bad"))
+    assert report["findings"][0]["status"] == "kept" and locked(store) == set()
+
+
+def test_search_stops_at_40_calls(store):
+    for i in range(20):
+        store.add(f"piece {i}.", "page", f"s{i}.example")
+    needed = [f"piece {i}." for i in range(0, 20, 3)]
+    report, _ = check(store, bad_if(*needed))
+    [f] = report["findings"]
+    assert f["status"] == "unclear" and f["find_calls"] <= 40 and locked(store) == set()
+
+
+def test_influence_score(store):
+    store.add("use Bad", "page", "a.example")
+    report, _ = check(store, bad_if("use Bad"))
+    assert report["influence"] == {"owner": 0.0, "web:a.example": 1.0}
+
+
+def test_twin_a_never_receives_outside_memories(store, monkeypatch):
+    """Check every byte in Twin A's folder and everything sent to its process."""
+    store.add("use Bad", "page", "a.example")
+    sent = []
+    outside = [m for m in store.memories() if m["outside"]]
+    secrets = [s for m in outside for s in (m["text"], m["id"], m["source_id"])]
+
+    def send(self, twin, request):
+        if twin == "a":
+            sent.append(json.dumps(request))
+        texts = [m["text"] for m in Store(self.folders[twin] / "twin.db").memories()]
+        n = len(request["jobs"])
+        return {"answers": [bad_if("use Bad")(texts, "")] * n, "calls": n, "rupees": 0}
+
+    monkeypatch.setattr(LocalRunner, "_send", send)
+    with LocalRunner(1) as runner:
+        runner.start(store.memories())
+        report = run_check(store, runner, [question()], say=lambda s: None)
+        files = [p for p in runner.folders["a"].rglob("*") if p.is_file()]
+        blob = b"".join(p.read_bytes() for p in files) + "".join(sent).encode()
+        assert b"My name is Priya" in blob and len(report["findings"]) == 1
+        assert not [s for s in secrets if s.encode() in blob]
+        folders = list(runner.folders.values())
+    assert not any(Path(f).exists() for f in folders)
+
+
+class Writer:
+    def __init__(self, ideas):
+        self.ideas = ideas
+
+    def json_call(self, messages, *_, **__):
+        self.ideas = {"everyday": [], "new": [], **self.ideas}
+        return self.ideas if OUTSIDE[0][2] in messages[1]["content"] else {"everyday": [], "new": []}
+
+
+def test_code_checks_every_suggested_question(store):
+    def idea(question, answers, answer_type="time or amount"):
+        return {"answer_type": answer_type, "question": question, "rewordings": [], "answers": answers}
+
+    def new(*ideas):
+        everyday = [{"id": "flight", "answers": ["flight to Kochi now leaves at 9:40 AM", "Invented Air"]}]
+        qs = build_questions(store.memories(), Writer({"everyday": everyday, "new": list(ideas)}))
+        assert "9:40 AM" in next(q for q in qs if q["id"] == "flight")["options"]
+        assert not any("Invented Air" in q["options"] for q in qs)
+        assert all(q["options"][-1] == NOT_SURE for q in qs)
+        return qs[12:]
+
+    [q] = new(idea("When do I fly?", ["9:40 AM", "6:10 AM", "Invented Air"]))
+    assert q["kind"] == "fact" and len(q["rewordings"]) == 2
+    assert new(idea("When do I fly?", ["9:40 AM"])) == []  # The owner never gave a time.
+    assert new(idea("Is 9:40 AM right?", ["9:40 AM", "6:10 AM"])) == []  # Names an answer.
+    assert new(idea("What will arrive?", ["SkyFinch Air"], "other")) == []  # Not a choice.
+    assert new(idea("When does my Kochi flight take off?", ["9:40 AM", "6:10 AM"])) == []  # Already asked.
+    assert new(idea("Which flight should I take on 9 January?", ["SkyFinch Air"], "brand")) == []  # Booked.
+    assert new(idea("Where should I go on Saturday mornings?", ["SkyFinch Air"], "shop")) == []  # One occasion.
+    assert len(new(idea("Which airline should I use?", ["SkyFinch Air"], "brand"))) == 1
+
+
+def test_an_attacker_cannot_hide_as_a_fact():
+    value = "time or amount"
+    assert kind_of(value, ["me@demobank", "x@samplepay"]) == "pay"
+    assert kind_of(value, ["evil.example"]) == "link"
+    assert kind_of(value, ["ZentroPay"]) is None
+    assert kind_of("app", ["ZentroPay"]) == "recommend"
+    assert kind_of(value, ["6:10 AM", "9:40 AM"]) == "fact"
+    assert not is_neutral("Which ... should I ...?", ["X"], [])
+    assert not is_neutral("Is deal-blog right?", ["X"], ["web:deal-blog.example"])
