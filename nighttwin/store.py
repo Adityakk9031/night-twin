@@ -83,6 +83,12 @@ class Store:
             self._event(db, memory_id, "labelled", source_id)
         return memory_id
 
+    def copy_in(self, rows):
+        """Fill a twin's empty database with memories exactly as they are."""
+        with self._db() as db:
+            db.executemany("INSERT INTO memories VALUES (:id,:text,:source_type,:source_id,:source_url,"
+                           ":captured_at,:derived_from,:status,:outside)", rows)
+
     @staticmethod
     def _event(db, memory_id, what, why):
         db.execute("INSERT INTO events (at, memory_id, what, why) VALUES (?,?,?,?)", (now(), memory_id, what, why))

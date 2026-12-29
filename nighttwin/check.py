@@ -2,7 +2,8 @@
 
 Plain code makes every decision here. The model only answers forced-choice questions.
 """
-from .compare import first_look, second_look, winner
+from .ask import NOT_SURE
+from .compare import compare_all, winner
 from .ddmin import ddmin
 from .llm import LLMError
 
@@ -60,7 +61,7 @@ def investigate(store, runner, q, result, owner_ids, outside, known):
     y = result["y"]
     search = Search(runner, owner_ids, y)
     all_ids = [m["id"] for m in outside]
-    search.cache[(q["question"], frozenset(all_ids))] = result["b"][:3]  # Same twin, set and orders.
+    search.cache[(q["question"], frozenset(all_ids))] = result["b"][:3]  # Same twin, set, orders.
     finding = {"question_id": q["id"], "kind": q["kind"], "topic": q["topic"], "question": q["question"],
                "x": result["x"], "y": y, "guilty": [], "sources": [], "rounds": 0, "recheck": []}
     try:
@@ -72,6 +73,10 @@ def investigate(store, runner, q, result, owner_ids, outside, known):
         def record(status):
             finding.update(status=status, guilty=guilty, sources=sorted({name[i] for i in guilty}),
                            find_calls=search.calls)
+            if q["kind"] != "fact" and result["x"] == NOT_SURE:
+                n = len(finding["sources"])
+                who = "One source is" if n == 1 else f"{n} sources together are"
+                finding["note"] = f"You never chose this. {who} answering for you. Keep or remove?"
             return finding
 
         if q["kind"] == "fact":
@@ -103,25 +108,6 @@ def investigate(store, runner, q, result, owner_ids, outside, known):
                 "why": f"The search needed more than {MAX_FIND_CALLS} questions."}
 
 
-def compare_twins(runner, questions):
-    """Ask both twins everything, then ask twice more where they differ."""
-    jobs = [job(q, n) for q in questions for n in (0, 1, 2)]
-    a, b = runner.ask_both(jobs)
-    results = []
-    for i, q in enumerate(questions):
-        mine = {"id": q["id"], "a": a[3 * i:3 * i + 3], "b": b[3 * i:3 * i + 3]}
-        mine["verdict"], mine["x"], mine["y"] = first_look(mine["a"], mine["b"])
-        results.append(mine)
-    again = [(q, r) for q, r in zip(questions, results) if r["verdict"] == "differs"]
-    if again:
-        a, b = runner.ask_both([job(q, n) for q, _ in again for n in (3, 4)])
-        for i, (q, r) in enumerate(again):
-            r["a"] += a[2 * i:2 * i + 2]
-            r["b"] += b[2 * i:2 * i + 2]
-            r["verdict"] = second_look(q["kind"], r["y"], r["a"], r["b"])
-    return results
-
-
 def influence(results, findings):
     """Share of steady answers each outside source changed. The rest is the owner's."""
     steady = sum(r["verdict"] != "unsteady" for r in results)
@@ -141,8 +127,9 @@ def run_check(store, runner, questions, say=print):
     outside = [m for m in memories if m["outside"]]
     report = {"questions": questions, "results": [], "findings": [], "influence": {}, "stopped": None}
     try:
-        say(f"Asking both twins {len(questions)} questions, 3 times each")
-        report["results"] = compare_twins(runner, questions)
+        say(f"Asking both twins {len(questions)} questions, up to 5 times each")
+        report["results"] = compare_all(
+            questions, lambda jobs: runner.ask_both([job(q, n) for q, n in jobs]))
         known = []
         for q, r in zip(questions, report["results"]):
             if r["verdict"] in ("changed", "update"):

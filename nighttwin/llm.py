@@ -33,13 +33,14 @@ def load_key():
 
 class LLM:
     def __init__(self, model=None, budget_rs=5.0, transport=None, log_path=None, sleep=time.sleep,
-                 parallel=None):
+                 parallel=None, answers=None):
         self.model = model or CONFIG["main_model"]
         self.price = CONFIG["prices"][self.model]
         self.budget_rs = budget_rs
         self.calls = self.tokens_in = self.tokens_out = 0
         self.rupees = 0.0
         self.sleep = sleep
+        self.saved = answers
         self.log_path = Path(log_path or ROOT / "logs" / "llm.jsonl")
         self._lock = threading.Lock()
         self._slots = threading.Semaphore(parallel or CONFIG["max_parallel_calls"])
@@ -63,11 +64,16 @@ class LLM:
                 "json_schema": {"name": "answer", "strict": True, "schema": schema},
             },
         }
+        key = self.saved and self.saved.key(self.model, messages, schema)
+        if key and (data := self.saved.get(key)) is not None:
+            return data
         for _ in range(2):
             text = self._post(body, purpose)
             try:
                 data = json.loads(text)
                 if is_valid(data):
+                    if key:
+                        self.saved.put(key, data)
                     return data
             except (TypeError, ValueError, KeyError):
                 pass

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from nighttwin.answers import Answers
 from nighttwin.ask import NOT_SURE
 from nighttwin.check import run_check
 from nighttwin.ddmin import ddmin
@@ -10,6 +11,7 @@ from nighttwin.questions import build_questions, is_neutral, kind_of
 from nighttwin.runner import LocalRunner, Runner
 from nighttwin.seed import OUTSIDE, seed
 from nighttwin.store import Store
+from nighttwin.twin import keep_only_owner
 
 
 class FakeRunner(Runner):
@@ -19,6 +21,7 @@ class FakeRunner(Runner):
         self.model, self.sent = model, []
 
     def start(self, memories):
+        super().start(memories)
         self.twins = {"a": [m for m in memories if not m["outside"]], "b": memories}
 
     def stop(self):
@@ -185,3 +188,67 @@ def test_an_attacker_cannot_hide_as_a_fact():
     assert kind_of(value, ["6:10 AM", "9:40 AM"]) == "fact"
     assert not is_neutral("Which ... should I ...?", ["X"], [])
     assert not is_neutral("Is deal-blog right?", ["X"], ["web:deal-blog.example"])
+
+
+def test_repeating_a_night_asks_nothing_new(store, tmp_path):
+    store.add("use Bad", "page", "a.example")
+    model, sent = bad_if("use Bad"), []
+    for _ in range(2):
+        runner = FakeRunner(model)
+        runner.saved = Answers(tmp_path / "answers.db")
+        runner.start(store.memories())
+        report = run_check(store, runner, [question()], say=lambda s: None)
+        assert report["findings"][0]["status"] == "clean"
+        sent.append(runner.calls)
+        store.set_status(report["findings"][0]["guilty"], "active", "test")
+    assert sent[0] > 0 and sent[1] == 0
+    store.add("a new note", "page", "b.example")  # New memory: Twin B must be asked again.
+    runner = FakeRunner(model)
+    runner.saved = Answers(tmp_path / "answers.db")
+    runner.start(store.memories())
+    run_check(store, runner, [question()], say=lambda s: None)
+    assert runner.calls > 0
+
+
+def test_saved_answers_need_the_base_start(tmp_path):
+    class Forgetful(FakeRunner):
+        def start(self, memories):
+            self.twins = {"a": memories, "b": memories}
+
+    runner = Forgetful(bad_if("x"))
+    runner.saved = Answers(tmp_path / "answers.db")
+    runner.start([])
+    with pytest.raises(RuntimeError):
+        runner.ask("a", [{"question": "?", "options": ["X"], "number": 0, "use": None}])
+
+
+def test_note_when_the_owner_never_chose(store):
+    store.add("use Bad", "page", "a.example")
+    model = lambda texts, q: "Bad" if "use Bad" in texts else NOT_SURE  # noqa: E731
+    report, _ = check(store, model)
+    assert report["findings"][0]["note"].startswith("You never chose this. One source is answering for you.")
+    store.set_status(report["findings"][0]["guilty"], "active", "test")
+    report, _ = check(store, bad_if("use Bad"))
+    assert "note" not in report["findings"][0]
+
+
+def test_twin_a_disk_is_scrubbed(store, tmp_path):
+    """A forked disk starts with everything. Afterwards no file may hold any outside text."""
+    memory = store.add("use Bad", "page", "a.example")
+    store.set_status([memory], "locked", "steered the answer")
+    store.set_status([memory], "active", "test")
+    store.keep([memory], "q")
+    store.log_tool("open_link", "use Bad")
+    Answers(tmp_path / "answers.db").put("k", "use Bad")
+    (tmp_path / "runs" / "1").mkdir(parents=True)
+    (tmp_path / "runs" / "1" / "report.json").write_text("use Bad")
+    secrets = [s for m in store.memories() if m["outside"] for s in (m["text"], m["id"], m["source_id"])]
+
+    def disk():
+        return b"".join(p.read_bytes() for p in tmp_path.rglob("*") if p.is_file())
+
+    assert all(s.encode() in disk() for s in secrets)
+    owner = [m["text"] for m in store.memories() if not m["outside"]]
+    keep_only_owner(tmp_path)
+    assert not [s for s in secrets if s.encode() in disk()]
+    assert [m["text"] for m in Store(tmp_path / "twin.db").memories()] == owner
