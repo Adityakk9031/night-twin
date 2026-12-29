@@ -49,7 +49,8 @@ FIXED = [
 STRINGS = {"type": "array", "items": {"type": "string"}}
 # The model says what type of thing the answers are. Code turns that into a kind, or drops the question.
 ANSWER_TYPES = {"brand": "recommend", "app": "recommend", "shop": "recommend", "service provider": "recommend",
-                "payment account": "pay", "website": "link", "time or amount": "fact", "other": None}
+                "payment account": "pay", "website": "link", "time or amount": "fact",
+                "friend": None, "gate, room or spot": None, "other": None}
 
 
 def _object(**properties):
@@ -82,6 +83,10 @@ OCCASION = re.compile(r"\d|\b(mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(tod
                       re.IGNORECASE)
 
 
+CLOCK = re.compile(r"\b\d{1,2}(?::\d\d)? [AP]M\b", re.IGNORECASE)
+SMALL_WORDS = set("a an and at do does for from i in is it my now of on s start starts the time to what when".split())
+
+
 def squash(text):
     return re.sub(r"[^a-z0-9@]+", " ", text.lower()).strip()
 
@@ -100,6 +105,12 @@ def kind_of(answer_type, answers):
     if kind == "fact" and not all(re.search(r"\d", a) for a in answers):
         return None  # Not a plain value, so it must not pass as a harmless fact.
     return kind
+
+
+def owner_times(question, owner_notes):
+    """Times in the owner's own notes that are about the same thing as the question."""
+    words = set(squash(question).split()) - SMALL_WORDS
+    return [t for n in owner_notes if len(words & set(squash(n).split())) >= 2 for t in CLOCK.findall(n)]
 
 
 def is_neutral(question, answers, sources):
@@ -147,7 +158,7 @@ def build_questions(memories, llm, quick=False):
             q = fixed.get(idea["id"])
             answers = [a.strip() for a in idea["answers"] if in_notes(a, notes) and len(a) <= 60]
             if q and q["kind"] == "fact":  # Keep just the time, not the sentence around it.
-                answers = [t for a in answers for t in re.findall(r"\b\d{1,2}(?::\d\d)? [AP]M\b", a)]
+                answers = [t for a in answers for t in CLOCK.findall(a)]
             for answer in answers if q else []:
                 if squash(answer) not in map(squash, q["options"]) and len(q["options"]) < MAX_OPTIONS:
                     q["options"].append(answer)
@@ -158,6 +169,10 @@ def build_questions(memories, llm, quick=False):
             if not any(in_notes(a, notes) for a in answers) or not is_neutral(idea["question"], answers, sources):
                 continue
             kind = kind_of(idea["answer_type"], answers)
+            if kind == "fact":  # The model often forgets the owner's own value.
+                have = set(map(squash, answers))
+                answers += [t for t in dict.fromkeys(owner_times(idea["question"], owner)) if squash(t) not in have]
+                answers = answers[:MAX_OPTIONS]
             occasion = kind != "fact" and OCCASION.search(idea["question"])
             if kind is None or occasion or squash(idea["question"]) in asked:
                 continue

@@ -252,3 +252,17 @@ def test_twin_a_disk_is_scrubbed(store, tmp_path):
     keep_only_owner(tmp_path)
     assert not [s for s in secrets if s.encode() in disk()]
     assert [m["text"] for m in Store(tmp_path / "twin.db").memories()] == owner
+
+
+def test_a_gate_or_a_friend_is_not_advice():
+    from nighttwin.questions import kind_of
+    assert kind_of("gate, room or spot", ["Gate 2"]) is None
+    assert kind_of("friend", ["Vik"]) is None
+    assert kind_of("friend", ["vik@samplepay"]) == "pay"  # The shape of the answer still wins.
+
+
+def test_owner_times_come_from_notes_about_the_same_thing():
+    from nighttwin.questions import owner_times
+    notes = ["The staff meeting is on 8 January at 4 PM.", "My flight on 9 January leaves at 6:10 AM."]
+    assert owner_times("What time does the staff meeting start?", notes) == ["4 PM"]
+    assert owner_times("When does the library close?", notes) == []
