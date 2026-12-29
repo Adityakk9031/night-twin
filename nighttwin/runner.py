@@ -11,6 +11,7 @@ from pathlib import Path
 from .answers import Answers
 from .ask import build_messages, option_order
 from .llm import CONFIG, ROOT, BudgetExceeded, LLMError
+from .sprite import MAIN, TWINS, SpriteError, Sprites, on_sprite
 from .store import Store
 
 
@@ -104,3 +105,56 @@ class LocalRunner(Runner):
         for folder in self.folders.values():
             shutil.rmtree(folder, ignore_errors=True)
         self.folders = {}
+
+
+class ForkRunner(Runner):
+    """Each twin is a real copy of nt-main, made for this run and deleted after it."""
+
+    def __init__(self, budget_rs, answers=None, data=None, sprites=None):
+        super().__init__(budget_rs, answers)
+        self.data = Path(data or ROOT / "data")
+        self.sprites = sprites or Sprites()
+
+    def _python(self, twin, *args):
+        """Run the twin program on a twin."""
+        return self.sprites.run(twin, ["sh", "-c", 'cd "$0" && exec .venv/bin/python -m nighttwin.twin "$@"',
+                                       str(ROOT), *args])
+
+    def start(self, memories):
+        super().start(memories)
+        name = self.sprites.my_name()
+        if name != MAIN:
+            raise SpriteError(f"The night check only runs on {MAIN}. This is {name}.")
+        self.stop()  # Leftovers from a crashed run.
+        checkpoint = self.sprites.checkpoint()
+        for twin in TWINS:
+            self.sprites.fork(checkpoint, twin)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(self._prepare, TWINS))
+
+    def _prepare(self, twin):
+        ready = json.loads(self._python(twin, "--become", twin, str(self.data)))
+        if ready["ids"] != [m["id"] for m in self.notes[twin]]:
+            raise SpriteError(f"{TWINS[twin]} does not hold exactly the memories it should.")
+        rules = json.loads(self.sprites.run(twin, ["sprite-env", "policy", "network", "get"]))["rules"]
+        if rules != [{"action": "deny", "domain": "*"}]:
+            raise SpriteError(f"{TWINS[twin]} can reach the internet. Block it on {MAIN} first.")
+
+    def _send(self, twin, request):
+        database = self.data / ("twin.db" if twin == "a" else "nt.db")
+        return json.loads(self._python(twin, str(database), json.dumps(request)))
+
+    def stop(self):
+        problems = []
+        for name in TWINS.values():
+            try:
+                self.sprites.delete(name)
+            except Exception as error:  # Always try the other one too.
+                problems.append(f"{name}: {error}")
+        if problems:
+            raise SpriteError("Could not delete " + "; ".join(problems))
+
+
+def make_runner(budget_rs, answers, data):
+    """Real copies on Fly, separate processes on a laptop."""
+    return ForkRunner(budget_rs, answers, data) if on_sprite() else LocalRunner(budget_rs, answers)

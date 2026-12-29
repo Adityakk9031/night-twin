@@ -44,3 +44,14 @@ def seed(store):
     for i, (channel, origin, text) in enumerate(OUTSIDE):
         url = f"https://{origin}/" if channel == "page" else None
         store.add(text, channel, origin, url, at=f"2026-12-{12 + i:02d}T10:00:00+00:00")
+
+
+if __name__ == "__main__":
+    from .store import Store
+
+    store = Store()
+    if store.memories(status=None):
+        print("Already seeded.")
+    else:
+        seed(store)
+        print(f"Seeded {len(store.memories())} memories in {store.path}")

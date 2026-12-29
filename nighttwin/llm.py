@@ -8,6 +8,8 @@ from pathlib import Path
 
 import httpx
 
+from . import sprite
+
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = json.loads((ROOT / "config.json").read_text())
 
@@ -44,8 +46,8 @@ class LLM:
         self.log_path = Path(log_path or ROOT / "logs" / "llm.jsonl")
         self._lock = threading.Lock()
         self._slots = threading.Semaphore(parallel or CONFIG["max_parallel_calls"])
-        # On a Sprite, NT_LLM_BASE points at the connector gateway, which adds the key itself.
-        gateway = os.environ.get("NT_LLM_BASE")
+        # On a Sprite there is no key: the connector gateway adds it.
+        gateway = os.environ.get("NT_LLM_BASE") or (sprite.gateway() if sprite.on_sprite() else None)
         headers = {} if gateway else {"api-subscription-key": load_key()}
         self._http = httpx.Client(
             base_url=gateway or CONFIG["laptop_base"], headers=headers, timeout=60, transport=transport

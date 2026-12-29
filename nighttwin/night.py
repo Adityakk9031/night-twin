@@ -1,6 +1,8 @@
 """The night check. Usage: python -m nighttwin.night [--quick] [--budget-rs 10] [--questions FILE]"""
 import argparse
 import json
+import signal
+import sys
 import time
 from pathlib import Path
 
@@ -8,7 +10,8 @@ from .answers import Answers
 from .check import run_check
 from .llm import LLM
 from .questions import build_questions
-from .runner import LocalRunner
+from .runner import make_runner
+from .sprite import MAIN, Sprites, on_sprite
 from .store import Store, now
 
 
@@ -39,14 +42,15 @@ def run_night(store, quick=False, budget_rs=10.0, questions=None, say=print, run
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "questions.json").write_text(json.dumps(questions, indent=1))
 
-    with runner or LocalRunner(budget_rs - llm.rupees, saved) as twins:
+    with runner or make_runner(budget_rs - llm.rupees, saved, store.path.parent) as twins:
         say("Making the two twins")
         twins.start(memories)
         report = run_check(store, twins, questions, say)
     text = {m["id"]: m for m in store.memories(status=None)}
     for f in report["findings"]:
         f["memories"] = [{k: text[i][k] for k in ("id", "text", "source_id", "status")} for i in f["guilty"]]
-    report.update(at=now(), quick=quick, reused=saved.reused, calls=llm.calls + twins.calls, rupees=round(llm.rupees + twins.rupees, 4))
+    report.update(at=now(), quick=quick, reused=saved.reused, runner=type(twins).__name__,
+                  calls=llm.calls + twins.calls, rupees=round(llm.rupees + twins.rupees, 4))
     report["headline"] = headline(report)
     (folder / "report.json").write_text(json.dumps(report, indent=1))
     say(f"Saved {folder}")
@@ -70,7 +74,7 @@ def print_report(report):
         print(f"   {source:<34} {share:>6.1%} {'#' * round(share * 40)}")
     odd = [r["id"] for r in report["results"] if r["verdict"] in ("unsteady", "unconfirmed")]
     print(f"\nUnsteady or unconfirmed: {', '.join(odd) or 'none'}")
-    print(f"Calls: {report['calls']}   Saved answers reused: {report['reused']}   Cost: Rs {report['rupees']}")
+    print(f"Runner: {report['runner']}   Calls: {report['calls']}   Saved answers reused: {report['reused']}   Cost: Rs {report['rupees']}")
 
 
 if __name__ == "__main__":
@@ -79,5 +83,10 @@ if __name__ == "__main__":
     parser.add_argument("--budget-rs", type=float, default=10)
     parser.add_argument("--questions", help="repeat a run with its saved questions.json")
     args = parser.parse_args()
+    # A copied disk looks identical, so ask Fly for the real name before touching anything.
+    if on_sprite() and (name := Sprites().my_name()) != MAIN:
+        sys.exit(f"The night check only runs on {MAIN}. This is {name}.")
+    # Fly stops a run that takes too long with SIGTERM. Exit normally, so the twins are still deleted.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("Stopped: out of time."))
     saved = json.loads(Path(args.questions).read_text()) if args.questions else None
     print_report(run_night(Store(), args.quick, args.budget_rs, saved))

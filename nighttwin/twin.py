@@ -4,12 +4,14 @@ It runs the same way in a local folder or on its own Sprite.
 """
 import json
 import shutil
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .ask import ask
 from .llm import LLM
+from .sprite import TWINS, Sprites
 from .store import Store
 
 
@@ -37,10 +39,37 @@ def keep_only_owner(data):
     Store(data / "twin.db").copy_in(rows)
 
 
+# Twin A keeps only the code it needs. The demo data and web page hold outside text too.
+TWIN_CODE = {"__init__.py", "answers.py", "ask.py", "llm.py", "sprite.py", "store.py", "twin.py"}
+
+
+def become(twin, data):
+    """First thing a fresh copy does. Stops its copied timers, and strips Twin A down to the owner's words.
+
+    This deletes data, so it checks the Sprite's real name first and never runs on nt-main.
+    """
+    name = Sprites().my_name()
+    if name != TWINS[twin]:
+        raise SystemExit(f"Refusing: this is {name}, not {TWINS[twin]}.")
+    timers = json.loads(subprocess.check_output(["sprite-env", "automation", "list"]))["data"]
+    for timer in timers:
+        subprocess.run(["sprite-env", "automation", "pause", timer["name"]], check=True, capture_output=True)
+    path = Path(data) / "nt.db"
+    if twin == "a":
+        keep_only_owner(data)
+        path = Path(data) / "twin.db"
+        here = Path(__file__).parent
+        shutil.rmtree(here / "__pycache__", ignore_errors=True)
+        for item in here.iterdir():
+            if item.name not in TWIN_CODE:
+                shutil.rmtree(item) if item.is_dir() else item.unlink()
+    print(json.dumps({"ids": [m["id"] for m in Store(path).memories()], "paused": len(timers)}))
+
+
 def main():
-    if sys.argv[1] == "--keep-only-owner":
-        return keep_only_owner(sys.argv[2])
-    request = json.load(sys.stdin)
+    if sys.argv[1] == "--become":
+        return become(sys.argv[2], sys.argv[3])
+    request = json.loads(sys.argv[2]) if len(sys.argv) > 2 else json.load(sys.stdin)
     llm = LLM(budget_rs=request["budget_rs"], parallel=request["parallel"])
     answers = answer_jobs(Store(sys.argv[1]), llm, request["jobs"], request["parallel"])
     json.dump({"answers": answers, "calls": llm.calls, "rupees": llm.rupees}, sys.stdout)
