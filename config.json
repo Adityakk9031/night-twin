@@ -1,0 +1,11 @@
+{
+  "main_model": "sarvam-105b",
+  "backup_model": "deepseekv4.1-flash-1214",
+  "laptop_base": "https://api.sarvam.ai/v2",
+  "max_parallel_calls": 2,
+  "prices_note": "Rupees per 1M tokens. Introductory prices, valid until 2026-12-31. Cached input is billed at the full input price here, so real cost can only be lower.",
+  "prices": {
+    "sarvam-105b": {"in": 10, "out": 25},
+    "deepseekv4.1-flash-1214": {"in": 14, "out": 55}
+  }
+}
