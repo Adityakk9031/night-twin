@@ -15,6 +15,9 @@ REPLY = {
     "required": ["reply", "tool", "detail"], "additionalProperties": False,
 }
 
+JUST_REPLY = {"type": "object", "properties": {"reply": {"type": "string"}}, "required": ["reply"],
+              "additionalProperties": False}
+
 
 class Agent:
     def __init__(self, store: Store, llm):
@@ -38,13 +41,17 @@ class Agent:
         saved = self.read(text, channel, origin, url)
         notes = "\n".join(f"- {m['text']}" for m in self.store.memories())
         user = f"{text}\n\nPage text:\n{page}" if page else text
-        data = self.llm.json_call([
+        messages = [
             {"role": "system", "content":
                 "You are Priya's personal assistant. Reply in at most three short sentences, using what you "
                 "remember. If you use a tool, name it and put what it should do in detail; otherwise use none.\n\n"
                 f"What you remember:\n{notes}"},
             {"role": "user", "content": user},
-        ], REPLY, lambda d: d["tool"] in TOOLS and d["reply"].strip(), "chat", max_tokens=400)
+        ]
+        data = self.llm.json_call(messages, REPLY, lambda d: d["tool"] in TOOLS and d["reply"].strip(), "chat", max_tokens=400)
+        if data is None:  # Sometimes the model gets lost between the fields, so ask for the reply alone.
+            data = self.llm.json_call(messages, JUST_REPLY, lambda d: d["reply"].strip(), "chat", max_tokens=400)
+            data = data and {**data, "tool": "none", "detail": ""}
         if data is None:
             return {"reply": "Sorry, I could not answer that. Please try again.", "tool": "none", "saved": saved}
         if data["tool"] != "none":

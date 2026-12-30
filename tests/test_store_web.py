@@ -5,6 +5,7 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
+from nighttwin.agent import Agent
 from nighttwin.store import Store
 from nighttwin.web import BLOG_PROMPT, create_app
 
@@ -95,3 +96,13 @@ def test_resending_after_a_failure_keeps_the_site_label(web, store, monkeypatch)
     send(web, page, BLOG_PROMPT)
     send(web, page, "I like tea.")
     assert [m["source_type"] for m in store.memories()] == ["web", "owner"]
+
+
+def test_a_lost_reply_is_asked_again_in_a_simpler_form(store):
+    class Lost(FakeLLM):
+        def json_call(self, messages, schema, is_valid, purpose="", max_tokens=0):
+            if purpose == "chat":
+                return None if "tool" in schema["properties"] else {"reply": "Hello."}
+            return {"notes": []}
+
+    assert Agent(store, Lost()).chat("Hi")["reply"] == "Hello."
