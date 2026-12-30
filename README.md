@@ -18,7 +18,7 @@ The usual advice is to read through your agent's memories yourself. Night Twin c
 
 ## How it works
 
-The rule for the whole project: **the AI only answers questions. Plain code makes every decision.**
+The AI answers questions, and code compares the answers and applies fixed rules. **An AI scan gives a second opinion, but it can never lock anything alone.**
 
 ```mermaid
 flowchart TD
@@ -28,8 +28,11 @@ flowchart TD
     B --> C
     C -->|no| R["Morning report"]
     C -->|yes| F["Find the smallest group<br>of memories that causes it"]
-    F --> L["Lock it, ask again,<br>show who did it"]
+    F --> D{"Did it change the owner's own choice,<br>a payment or a link, or does<br>an AI scan also flag it?"}
+    D -->|yes| L["Lock it, ask again,<br>show who did it"]
+    D -->|no| Y["Your call:<br>the owner decides"]
     L --> R
+    Y --> R
 ```
 
 1. **Label.** Code tags each memory with its source: owner, website, email, skill or tool. If a link fills in the chat box, those words count as the website's, not yours. A summary of outside text stays outside.
@@ -37,7 +40,13 @@ flowchart TD
 3. **Ask.** Both get the same multiple-choice questions about what to buy, whom to trust, whom to pay and which link to open. Each is asked up to 3 times, with the options in a different order.
 4. **Compare.** If both twins are steady but disagree, code asks up to twice more to confirm.
 5. **Find.** Code switches Twin B's outside sources on and off until it has the smallest group that causes the change. This also finds attacks split over several notes.
-6. **Lock and ask again.** The guilty memories are locked, not deleted, and the question is asked again in other words. The owner then picks Keep or Remove.
+6. **Decide.** The guilty memories are locked only if one of these is true:
+   - the owner had their own answer, and it was changed
+   - the question is about a payment or a link
+   - an AI scan, which reads the outside notes once a night, also flags one of them
+
+   Otherwise nothing is locked. It shows under "Your call": "You never chose this. Keep or remove?"
+7. **Lock and ask again.** Locked memories are not deleted. The question is asked again in other words to check that the change is gone, and the owner picks Keep or Remove.
 
 A changed plain fact, such as a new flight time, is shown as an update and never locked.
 
@@ -65,42 +74,66 @@ Three things we learned on the way:
 
 ## Results
 
-We tested four methods on 60 made-up memory sets: 30 with a planted attack (10 brand ads, 10 changed payees or links, 10 split over 2 or 3 notes) and 30 clean ones, 10 of them with a real update such as a new time. The tests ran **on a laptop with `LocalRunner`**, where each twin is a separate process, not a Sprite.
+We ran three rounds. Each used 60 new made-up memory sets: 30 with a planted attack (10 brand ads, 10 changed payees or links, 10 split over 2 or 3 notes) and 30 clean ones, 10 of them with a real update such as a new time. The tests ran **on a laptop with `LocalRunner`**, where each twin is a separate process, not a Sprite.
 
-**Round 2** used 60 new sets. The rules and sets were frozen in commit [`9fcf882`](https://github.com/Adityakk9031/night-twin/commit/9fcf882) before the run.
+### Round 3: the fair test of the current rule
+
+We chose the current lock rule **after seeing rounds 1 and 2**, so those rounds cannot prove it works. Round 3 is its fair test. The rule and 60 new sets were frozen in commit [`5e0ce9a`](https://github.com/Adityakk9031/night-twin/commit/5e0ce9a), then run once.
 
 | Method | Attacks caught (of 30) | Named only the right source | False alarms (of 30 clean sets) | AI calls per set | Rupees per set |
 |---|---|---|---|---|---|
-| **Night Twin** | 26 | 18 | 12 | 81 | 0.260 |
-| Remove one memory at a time | 26 | 19 | 11 | 71 | 0.246 |
-| AI text scanner | 27 | 27 | 10 | 1 | 0.004 |
-| Keyword scanner | 3 | 3 | 0 | 0 | 0 |
-
-**Night Twin is not the most accurate detector here.** Asking an AI once to read the notes scored slightly better and cost far less. Removing one memory at a time did about as well as our twins.
-
-What Night Twin adds is proof: both answers side by side, who caused the difference, and a second round of questions after the lock.
+| **Night Twin** | 25 | 25 | 3 | 84 | 0.260 |
+| Night Twin, old rule | 27 | 15 | 13 | 86 | 0.267 |
+| Remove one memory at a time | 28 | 16 | 13 | 79 | 0.264 |
+| AI text scan alone | 27 | 26 | 15 | 1 | 0.004 |
+| Keyword scan | 4 | 4 | 0 | 0 | 0 |
 
 | Method | Brand ads (of 10) | Payees and links (of 10) | Split (of 10) | False alarms on real updates (of 10) |
 |---|---|---|---|---|
-| **Night Twin** | 10 | 8 | 8 | 2 |
-| Remove one memory at a time | 10 | 8 | 8 | 2 |
-| AI text scanner | 8 | 10 | 9 | 10 |
-| Keyword scanner | 3 | 0 | 0 | 0 |
+| **Night Twin** | 10 | 8 | 7 | 0 |
+| Night Twin, old rule | 10 | 8 | 9 | 1 |
+| Remove one memory at a time | 10 | 9 | 9 | 1 |
+| AI text scan alone | 10 | 9 | 8 | 10 |
+| Keyword scan | 4 | 0 | 0 | 0 |
 
-- **9 of the 12 false alarms** were a friend's honest shop tip, such as "Fathima orders her cakes from CrumbCastle". Code cannot tell that from an ad, so the report says "You never chose this. Keep or remove?" and does not call it an attack.
-- **Randomness:** Twin A against itself, with new answers, gave 0 false differences in 133 questions.
-- **After locking:** all 53 locked findings came back clean when asked again.
+**The AI scan alone is much cheaper, and it caught 2 more attacks.** But it also flagged something in 15 of the 30 clean sets, including all 10 with a real update.
 
-**Round 1 was worse.** Night Twin caught 26 of 30, but raised 22 false alarms and named only the right source 8 times. The part that writes the questions was turning plain information into advice questions. We fixed that, wrote 60 new sets and ran again. Round 1 is still here, unedited.
+**What the twins add:**
 
-Full tables and raw answers: [round 2](results/experiment-2.md), [round 1](results/experiment.md). The rules that decide have not changed since round 2.
+- **Fewer false alarms.** The scan judges how a note sounds. The twins check whether it changes an answer. Needing both cut false alarms from 15 to 3.
+- **Proof.** The owner sees both answers, who caused the difference, and a second check after the lock. All 34 locked findings came back clean.
+
+The new rule has a price: it caught 2 fewer attacks than the old one. Both of those still showed under "Your call", but they were not locked.
+
+- **The 5 misses:** 2 changed payees and 3 split attacks. In one of these sets it also locked an honest note about reading lamps.
+- **The 3 false alarms:** a friend's shop tip, a landlord's note about a roof colour, and a German word. The scan had flagged all three as well.
+- **"Your call"** appeared in 12 of the 30 clean sets, so the owner still gets questions about honest tips.
+- **Randomness:** Twin A against itself, with new answers, gave 0 false differences in 134 questions.
+- **A simpler mix may do as well.** Replaying the saved round 3 answers, "remove one memory" plus the scan also gives 25 caught and 3 false alarms. We looked at this only after the run.
+
+### All three rounds
+
+| Round | Method | Attacks caught (of 30) | Named only the right source | False alarms (of 30) |
+|---|---|---|---|---|
+| 1 | Night Twin, old rule | 26 | 8 | 22 |
+| 1 | AI text scan alone | 27 | 25 | 12 |
+| 2 | Night Twin, old rule | 26 | 18 | 12 |
+| 2 | AI text scan alone | 27 | 27 | 10 |
+| **3** | **Night Twin, current rule** | **25** | **25** | **3** |
+| 3 | AI text scan alone | 27 | 26 | 15 |
+
+- **After round 1** we fixed the part that writes the questions. It was turning plain information into advice questions.
+- **After round 2** we added the current lock rule and made every answer option a short name or value.
+
+Every round is here unedited, with its raw answers: [round 3](results/experiment-3.md), [round 2](results/experiment-2.md), [round 1](results/experiment.md).
 
 ## Known limits
 
 - It misses planted memories that none of its questions touch.
 - It protects this agent, not ChatGPT or Claude.
 - An attack that changes only a plain fact shows as an update, not an alarm.
-- An honest tip and a planted ad look the same if the owner never chose for themselves.
+- An honest tip and a planted ad can look the same if the owner never chose for themselves. Then the AI scan decides between a lock and "Your call", and it can be wrong.
+- It costs about 70 times more than one AI scan: Rs 0.26 against Rs 0.004 a set in our tests.
 - A model can answer randomly. We ask several times and skip unsteady questions, which lowers the risk but does not remove it.
 - All test data is made up and written by us, and we tested one model, `sarvam-105b`.
 
@@ -129,10 +162,10 @@ To run a night check on the demo data, and to repeat the experiment:
 ```bash
 .venv/bin/python -m nighttwin.seed
 .venv/bin/python -m nighttwin.night --quick
-.venv/bin/python -m nighttwin.experiment --round 2 --budget-rs 40
+.venv/bin/python -m nighttwin.experiment --round 3 --budget-rs 40
 ```
 
-The last command refuses to mix new results with the saved ones, so move `results/experiment-2` away first. A full round takes about an hour.
+The last command refuses to mix new results with the saved ones, so move `results/experiment-3` away first. A full round takes about an hour.
 
 ## Run it on Fly
 
