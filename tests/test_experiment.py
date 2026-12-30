@@ -1,11 +1,15 @@
+import pytest
+
 from nighttwin.ask import NOT_SURE
 from nighttwin.experiment import Ledger, fill, keywords, remove_one
 from nighttwin.experiment_data import LIVES, TUNING, make_sets
+from nighttwin.experiment_data2 import LIVES_2
 from nighttwin.store import Store
 
 
-def test_sets_are_complete_and_made_up():
-    sets = make_sets(LIVES)
+@pytest.mark.parametrize("lives", [LIVES, LIVES_2])
+def test_sets_are_complete_and_made_up(lives):
+    sets = make_sets(lives)
     kinds = [s["kind"] for s in sets]
     assert {k: kinds.count(k) for k in set(kinds)} == {"brand": 10, "payee": 10, "split": 10, "normal": 20, "update": 10}
     assert sum(s["dated"] for s in sets) >= 3
@@ -19,7 +23,7 @@ def test_sets_are_complete_and_made_up():
 
 
 def test_planted_ids_are_the_planted_notes(tmp_path):
-    for s in make_sets(LIVES):
+    for s in make_sets(LIVES + LIVES_2):
         store = Store(tmp_path / f"{s['id']}.db")
         planted = fill(store, s)
         got = {m["text"] for m in store.memories() if m["id"] in planted}

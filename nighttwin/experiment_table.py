@@ -1,4 +1,6 @@
-"""Turn the raw experiment results into a table. Usage: python -m nighttwin.experiment_table [--tuning]
+"""Turn the raw experiment results into a table. Usage: python -m nighttwin.experiment_table [FOLDER]
+
+FOLDER is a folder inside results/: tuning, experiment (round 1) or experiment-2 (round 2, the default).
 
 Only counts what is in the saved files. It never asks a model anything.
 """
@@ -70,8 +72,8 @@ def table(results):
 
 
 if __name__ == "__main__":
-    name = "tuning" if "--tuning" in sys.argv else "experiment"
+    name = sys.argv[1] if len(sys.argv) > 1 else "experiment-2"
     rows = load(ROOT / "results" / name)
-    text = f"# {'Tuning' if name == 'tuning' else 'Experiment'}: {len(rows)} memory sets, on a laptop with LocalRunner\n\n{table(rows)}"
+    text = f"# {name}: {len(rows)} memory sets, on a laptop with LocalRunner\n\n{table(rows)}"
     (ROOT / "results" / f"{name}.md").write_text(text)
     print(text)
