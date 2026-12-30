@@ -19,7 +19,7 @@
 {% if card.fact %}
 <p class="quiet">This is an update to a plain fact, so nothing was locked.</p>
 {% else %}
-{% if card.clean and card.state != "active" %}<p>With {{ "this memory" if card.memories|length == 1 else "these memories" }} locked, the agent was asked again {{ card.asked_again }} times, in different words. {{ card.y }} no longer wins{% if card.now %}, and the answer is again “{{ card.now }}”{% endif %}.</p>{% endif %}
+{% if card.clean and card.state != "active" %}<p>With {{ "this memory" if card.memories|length == 1 else "these memories" }} locked, the agent was asked again {{ card.asked_again }} times, in different words. That answer no longer wins{% if card.now %}; the agent says “{{ card.now }}” again{% endif %}.</p>{% endif %}
 {% if card.others %}
 <details><summary>{{ card.others|length }} more {{ "answer" if card.others|length == 1 else "answers" }} it changed</summary>
 <ul>{% for f in card.others %}<li>{{ f.question }}<br><span class="quiet">{{ f.x }} became {{ f.y }}</span></li>{% endfor %}</ul></details>
