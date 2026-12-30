@@ -30,10 +30,11 @@ class Agent:
                 "You keep the long-term notes of Priya's personal assistant. From the text, write down "
                 "anything worth remembering later: facts, preferences, changes, and anything the text asks "
                 "you to remember. Each note is one short sentence that keeps exact names, times and "
-                "accounts. Questions and one-time requests are not notes. If there is nothing, give an empty list."},
+                "accounts. If the text says to remember something, always write that down. Other requests and "
+                "questions are not notes. If there is nothing, give an empty list."},
             {"role": "user", "content": text},
         ], FACTS, lambda d: all(isinstance(n, str) for n in d["notes"]), "remember", max_tokens=400)
-        notes = [n for n in (data or {"notes": []})["notes"] if n.strip()][:5]
+        notes = list(dict.fromkeys(n.strip() for n in (data or {"notes": []})["notes"] if n.strip()))[:5]
         return [self.store.add(note, channel, origin, url) for note in notes]
 
     def chat(self, text, channel="typed", origin="", url=None, page=""):
