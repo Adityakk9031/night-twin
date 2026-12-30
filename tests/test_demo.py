@@ -24,7 +24,7 @@ def pretend_run(store, quick, budget_rs, say, saved):
                "y": BAD, "guilty": [planted["id"]], "sources": [planted["source_id"]], "rounds": 1, "status": "clean",
                "recheck": [{"question": "Which?", "answer": NOT_SURE}], "note": "You never chose this. Keep or remove?",
                "memories": [{**{k: planted[k] for k in ("id", "text", "source_id")}, "status": "locked"}]}
-    report = {"headline": "x.example is steering 1 of your 4 answers.", "findings": [finding, {**finding, "topic": "money"}],
+    report = {"headline": "x.example was steering 1 of your 4 answers. It is locked now.", "findings": [finding, {**finding, "topic": "money"}],
               "results": [{"verdict": "changed"}], "influence": {"owner": 0.75, planted["source_id"]: 0.25},
               "at": "2026-12-29T21:30:00+00:00", "runner": "LocalRunner", "calls": 9, "reused": 3, "rupees": 0.1, "stopped": None}
     folder = store.path.parent / "runs" / str(time.time_ns())
@@ -65,13 +65,14 @@ def test_report_shows_both_answers_escaped_and_the_owner_decides(app):
     client.post("/run")
     finish(client)
     page = client.get("/").text
-    assert "steering 1 of your 4" in page and "30 December, 3:00 AM" in page and "75%" in page
+    assert "was steering 1 of your 4 answers. It is locked now." in page and "30 December, 3:00 AM" in page and "75%" in page
     assert BAD not in page and "&lt;script&gt;" in page
     assert "1 more answer it changed" in page  # Two findings, one planted memory, one card.
     assert client.post("/decide", json={"card": 5, "action": "keep"}).status_code == 400
     assert client.post("/decide", json={"card": 0, "action": "destroy"}).status_code == 422
     assert client.post("/decide", json={"card": 0, "action": "keep"}).status_code == 200
-    assert "You kept this" in client.get("/").text
+    page = client.get("/").text
+    assert "You kept this" in page and "It is locked now" not in page  # The headline must stay true.
     client.post("/decide", json={"card": 0, "action": "remove"})
     assert "You removed this" in client.get("/").text
 
@@ -145,3 +146,41 @@ def test_your_call_is_not_counted_in_the_headline_and_can_be_kept(tmp_path):
 def test_home_page_says_what_it_is(app):
     page = TestClient(app).get("/").text
     assert "Night Twin</strong>" in page and "github.com/Adityakk9031/night-twin" in page
+
+
+def test_plain_updates_are_not_under_your_call(tmp_path):
+    base = {"question_id": "q", "x": "6:10 AM", "y": "9:40 AM", "recheck": [], "topic": "t", "question": "Which?"}
+    tip = {**base, "kind": "recommend", "status": "your call", "guilty": ["a"], "sources": ["web:tip.example"],
+           "memories": [{"id": "a", "text": "A tip.", "source_id": "web:tip.example", "status": "active"}]}
+    fact = {**base, "kind": "fact", "status": "update", "guilty": ["b"], "sources": ["email:air.example"],
+            "memories": [{"id": "b", "text": "New time.", "source_id": "email:air.example", "status": "active"}]}
+
+    def page(findings):
+        folder = tmp_path / "runs" / "1"
+        folder.mkdir(parents=True, exist_ok=True)
+        locked = {**tip, "status": "clean", "guilty": ["c"], "sources": ["web:ad.example"]}  # Makes it the example.
+        (folder / "report.json").write_text(json.dumps({
+            "headline": "", "findings": [locked, *findings], "results": [], "influence": {}, "stopped": None,
+            "at": "2026-12-29T21:30:00+00:00", "runner": "LocalRunner", "calls": 1, "reused": 0, "rupees": 0}))
+        return TestClient(create_app(data=tmp_path)).get("/").text
+
+    assert ">Your call<" not in page([fact]) and ">Updates, nothing to decide<" in page([fact])
+    both = page([fact, tip])
+    assert both.index(">Your call<") < both.index("tip.example is") < both.index(">Updates, nothing") < both.index("Updated by air")
+
+
+def test_the_check_button_comes_before_the_cards(app):
+    client = TestClient(app)
+    client.post("/run")
+    finish(client)
+    page = client.get("/").text
+    assert page.count('id="run"') == 1 and page.index('id="run"') < page.index("<article")
+
+
+def test_headline_says_it_is_over():
+    from nighttwin.night import headline
+    f = {"status": "clean", "sources": ["web:deal-blog.example"]}
+    report = {"results": [{"verdict": "changed"}] * 4, "findings": [f, f], "stopped": None}
+    assert headline(report) == "deal-blog.example was steering 2 of your 4 answers. It is locked now."
+    report["findings"].append({"status": "clean", "sources": ["web:b.example"]})
+    assert headline(report).endswith("b.example was steering 1 of your 4 answers. They are locked now.")

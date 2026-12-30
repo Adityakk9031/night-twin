@@ -32,9 +32,9 @@ def headline(report):
         return f"Nothing was locked. {calls} of your {total} answers {'is' if calls == 1 else 'are'} your call."
     if not counts:
         return f"Nobody is steering your agent's advice. {total} answers checked."
-    parts = [f"{s.split(':', 1)[-1]} is steering {n} of your {total} answers"
+    parts = [f"{s.split(':', 1)[-1]} was steering {n} of your {total} answers"
              for s, n in sorted(counts.items(), key=lambda pair: -pair[1])]
-    return "; ".join(parts) + "."
+    return "; ".join(parts) + (". It is locked now." if len(parts) == 1 else ". They are locked now.")
 
 
 def run_night(store, quick=False, budget_rs=10.0, questions=None, say=print, runner=None, saved=None):

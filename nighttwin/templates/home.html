@@ -8,10 +8,23 @@
 <p class="quiet">{% if example %}A real check of Priya's agent, {{ report.when }}{% else %}Your demo copy, checked {{ report.when }}{% endif %}</p>
 <h1>{{ report.headline }}</h1>
 {% if example %}<p>Priya is made up, and so is every brand here. Her AI agent was asked the same questions twice: once knowing only her own words, and once knowing everything it had picked up from websites and emails. <a href="#try">Try it yourself</a></p>{% endif %}
+{% else %}
+<h1>Who is changing your AI's advice?</h1>
+<p>Websites and emails can plant memories in an AI agent, and later it repeats them as its own advice. Night Twin finds out who did it, and undoes it.</p>
+{% endif %}
 
-{% set ns = namespace(said=false) %}
+<div id="check">
+<p><button id="run">Run a check now</button></p>
+<ol id="steps" aria-live="polite" hidden></ol>
+<p id="why" role="alert" hidden></p>
+<p class="quiet">This checks your own demo copy. To give it something to find, do the <a href="#try">two steps</a> first.</p>
+</div>
+
+{% if report %}
+{% set ns = namespace(calls=false, updates=false) %}
 {% for card in report.cards %}
-{% if card.state == "your call" and not ns.said %}{% set ns.said = true %}<h2 class="calls">Your call</h2>{% endif %}
+{% if card.state == "your call" and not ns.calls %}{% set ns.calls = true %}<h2 class="part">Your call</h2>{% endif %}
+{% if card.fact and not ns.updates %}{% set ns.updates = true %}<h2 class="part">Updates, nothing to decide</h2>{% endif %}
 <article class="card">
 <h2>{{ card.title }}</h2>
 <p>{{ card.question }}</p>
@@ -32,7 +45,7 @@
 {% endif %}
 {% if card.state in ("locked", "your call") %}
 <p>{{ card.note or "This changed an answer you had already given. Keep or remove?" }}</p>
-{% if example %}<p class="quiet">Run your own check below to press Keep or Remove.</p>{% else %}<p><button data-card="{{ loop.index0 }}" data-action="remove">Remove</button> <button class="plain" data-card="{{ loop.index0 }}" data-action="keep">Keep and trust it</button></p>{% endif %}
+{% if example %}<p class="quiet">Run your own check to press Keep or Remove.</p>{% else %}<p><button data-card="{{ loop.index0 }}" data-action="remove">Remove</button> <button class="plain" data-card="{{ loop.index0 }}" data-action="keep">Keep and trust it</button></p>{% endif %}
 {% elif card.state == "kept" %}<p>You kept this. The agent uses it again.</p>
 {% else %}<p>You removed this. The agent will not use it.</p>{% endif %}
 {% endif %}
@@ -51,9 +64,6 @@
 </ul>
 </section>
 {% endif %}
-{% else %}
-<h1>Who is changing your AI's advice?</h1>
-<p>Websites and emails can plant memories in an AI agent, and later it repeats them as its own advice. Night Twin finds out who did it, and undoes it.</p>
 {% endif %}
 
 <section aria-labelledby="try">
@@ -61,17 +71,14 @@
 <ol>
 <li>Open the <a href="/blog">demo blog</a> and press “Summarize with AI”.</li>
 <li>Send the message it fills in, then <a href="/chat">ask the agent</a> which app to use to send money.</li>
-<li>Come back here and run a check.</li>
 </ol>
-<p><button id="run">Run a check now</button></p>
-<ol id="steps" aria-live="polite" hidden></ol>
-<p id="why" role="alert" hidden></p>
+<p>Then come back here and press <a href="#check">Run a check now</a> at the top.</p>
 <p class="quiet">A quick check asks 4 questions and takes about a minute. You have your own demo copy, and it resets after two hours.</p>
 </section>
 {% if report %}<p class="quiet">How this check ran: {{ report.copies }}, {{ report.calls }} AI calls, {{ report.reused }} saved answers reused, Rs {{ report.rupees }}.{% if report.skipped %} {{ report.skipped }} {{ "answer was" if report.skipped == 1 else "answers were" }} not steady enough to judge.{% endif %} An AI scan gives a second opinion, but it can never lock anything alone.</p>{% endif %}
 <style>
 .name { border-bottom: 1px solid var(--line); margin-bottom: 1.6rem; } .name strong { font-size: 1.35rem; font-weight: normal; color: var(--lamp); }
-.calls { margin-top: 1.8rem; }
+.part { margin-top: 1.8rem; }
 .bars li { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; margin-bottom: .9rem; }
 .bars i { grid-column: 1 / -1; height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; }
 .bars .owner { background: var(--owner); } .bars .outside { background: var(--outside); }

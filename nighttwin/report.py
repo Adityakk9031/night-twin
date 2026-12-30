@@ -56,13 +56,15 @@ def view(report, store=None):
         if state == "active":  # Either nobody has decided yet, or the owner pressed Keep.
             trusted = first["status"] == "kept" or (store and store.is_trusted(first["sources"], first["topic"]))
             state = "kept" if trusted or first["status"] in LOCKED else "your call"
+        if fact:
+            state = "update"  # Nothing to decide.
         n = len(first["sources"])
         cards.append({
             "fact": fact, "names": names, "question": first["question"], "x": first["x"], "y": first["y"],
             "others": [f for f in fs[1:]], "memories": memories, "state": state,
             "title": f"Updated by {names}" if fact else f"{names} {'is' if n == 1 else 'are'} answering for you",
             "note": next((f["note"] for f in fs if f.get("note")), None),
-            "clean": first["status"] == "clean", "asked_again": sum(len(f["recheck"]) for f in fs),
+            "was_locked": first["status"] in LOCKED, "clean": first["status"] == "clean", "asked_again": sum(len(f["recheck"]) for f in fs),
             "now": first["recheck"][0]["answer"] if first["recheck"] else None,
         })
     shares = report["influence"]
@@ -70,7 +72,10 @@ def view(report, store=None):
     bars = [{"name": short(s), "share": v, "percent": f"{v:.0%}", "width": round(100 * v / most, 1), "owner": s == "owner"}
             for s, v in sorted(shares.items(), key=lambda item: (item[0] != "owner", -item[1]))]
     copies = "two real copies of the agent on Fly" if report["runner"] == "ForkRunner" else "two separate processes"
-    return {"headline": report["headline"], "when": when(report["at"]), "cards": cards, "bars": bars, "copies": copies,
+    headline = report["headline"]
+    if any(c["was_locked"] and c["state"] != "locked" for c in cards):  # The owner has decided since.
+        headline = headline.replace(" It is locked now.", "").replace(" They are locked now.", "")
+    return {"headline": headline, "when": when(report["at"]), "cards": cards, "bars": bars, "copies": copies,
             "calls": report["calls"], "reused": report["reused"], "rupees": f"{report['rupees']:.2f}",
             "skipped": sum(r["verdict"] in ("unsteady", "unconfirmed") for r in report["results"])
             + sum(not f["guilty"] for f in report["findings"])}
