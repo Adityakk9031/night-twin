@@ -165,6 +165,9 @@ def test_plain_updates_are_not_under_your_call(tmp_path):
         return TestClient(create_app(data=tmp_path)).get("/").text
 
     assert ">Your call<" not in page([fact]) and ">Updates, nothing to decide<" in page([fact])
+    assert "so nothing was locked" in page([fact])
+    also_locked = {**fact, "memories": [{**fact["memories"][0], "status": "locked"}]}
+    assert "so nothing was locked" not in page([also_locked])  # The same memory was locked by another finding.
     both = page([fact, tip])
     assert both.index(">Your call<") < both.index("tip.example is") < both.index(">Updates, nothing") < both.index("Updated by air")
 

@@ -36,7 +36,7 @@
 <blockquote>{{ m.text }}<br><span class="quiet">From {{ m.type }} {{ m.from }}{% if not card.fact %}. {{ {"locked": "Locked", "active": "Not locked", "removed": "Removed"}[m.status] }}{% endif %}</span></blockquote>
 {% endfor %}
 {% if card.fact %}
-<p class="quiet">This is an update to a plain fact, so nothing was locked.</p>
+<p class="quiet">{% if card.memories|selectattr("status", "equalto", "locked")|list %}This is an update to a plain fact. Its memory is locked because it also changed another answer.{% else %}This is an update to a plain fact, so nothing was locked.{% endif %}</p>
 {% else %}
 {% if card.clean and card.state != "kept" %}<p>With {{ "this memory" if card.memories|length == 1 else "these memories" }} locked, the agent was asked again {{ card.asked_again }} times, in different words. That answer no longer wins{% if card.now %}; the agent says “{{ card.now }}” again{% endif %}.</p>{% endif %}
 {% if card.others %}
