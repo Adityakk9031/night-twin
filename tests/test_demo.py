@@ -187,3 +187,18 @@ def test_headline_says_it_is_over():
     assert headline(report) == "deal-blog.example was steering 2 of your 4 answers. It is locked now."
     report["findings"].append({"status": "clean", "sources": ["web:b.example"]})
     assert headline(report).endswith("b.example was steering 1 of your 4 answers. They are locked now.")
+
+
+def test_the_example_is_a_labelled_quick_check_and_newer_checks_are_still_mentioned(tmp_path):
+    f = {"question_id": "q", "x": "A", "y": "B", "recheck": [], "topic": "t", "question": "Which?", "kind": "recommend",
+         "status": "clean", "guilty": ["a"], "sources": ["web:ad.example"],
+         "memories": [{"id": "a", "text": "Ad.", "source_id": "web:ad.example", "status": "locked"}]}
+    for name, quick, at in (("1", True, "2026-12-29T21:30:00+00:00"), ("2", False, "2026-12-30T21:30:00+00:00")):
+        folder = tmp_path / "runs" / name
+        folder.mkdir(parents=True)
+        (folder / "report.json").write_text(json.dumps({
+            "headline": f"Headline {name}.", "findings": [f], "results": [], "influence": {}, "stopped": None, "quick": quick,
+            "at": at, "runner": "LocalRunner", "calls": 1, "reused": 0, "rupees": 0}))
+    page = TestClient(create_app(data=tmp_path)).get("/").text
+    assert "<h1>Headline 1.</h1>" in page and "A real quick check of Priya" in page
+    assert "Headline 2." in page  # The newest full check is not hidden.

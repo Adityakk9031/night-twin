@@ -85,7 +85,8 @@ def create_app(store=None, llm=None, data=None, run=None):
 
     def home_page(request, own):
         runs = list(reports.saved_runs(data))
-        last_real = next(filter(reports.steered, runs), None)
+        found = list(filter(reports.steered, runs))  # The example is a quick check, the kind visitors run.
+        last_real = next((r for r in found if r.get("quick")), found[0] if found else None)
         shown, live = None, None
         if own and (store or visitors.exists(request.state.visitor)):
             live = mine(request)

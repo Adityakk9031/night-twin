@@ -5,7 +5,7 @@
 <p>Finds out who is changing your AI agent's advice, by comparing what it says with and without other people's words. <a href="https://github.com/Adityakk9031/night-twin">Code on GitHub</a></p>
 </header>
 {% if report %}
-<p class="quiet">{% if example %}A real check of Priya's agent, {{ report.when }}{% else %}Your demo copy, checked {{ report.when }}{% endif %}</p>
+<p class="quiet">{% if example %}A real {{ "quick check" if report.quick else "check" }} of Priya's agent, {{ report.when }}{% else %}Your demo copy, checked {{ report.when }}{% endif %}</p>
 <h1>{{ report.headline }}</h1>
 {% if example %}<p>Priya is made up, and so is every brand here. Her AI agent was asked the same questions twice: once knowing only her own words, and once knowing everything it had picked up from websites and emails. <a href="#try">Try it yourself</a></p>{% endif %}
 {% else %}

@@ -133,6 +133,7 @@ Every round is here unedited, with its raw answers: [round 3](results/experiment
 - It protects this agent, not ChatGPT or Claude.
 - An attack that changes only a plain fact shows as an update, not an alarm.
 - An honest tip and a planted ad can look the same if the owner never chose for themselves. Then the AI scan decides between a lock and "Your call", and it can be wrong.
+- It still locks honest notes sometimes. In a full 16-question check on Fly on 30 December, it caught the demo blog but also locked an airline's real email about a new flight time. The home page example is a quick 4-question check, like the ones visitors run.
 - It costs about 70 times more than one AI scan: Rs 0.26 against Rs 0.004 a set in our tests.
 - A model can answer randomly. We ask several times and skip unsteady questions, which lowers the risk but does not remove it.
 - All test data is made up and written by us, and we tested one model, `sarvam-105b`.

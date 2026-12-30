@@ -75,7 +75,7 @@ def view(report, store=None):
     headline = report["headline"]
     if any(c["was_locked"] and c["state"] != "locked" for c in cards):  # The owner has decided since.
         headline = headline.replace(" It is locked now.", "").replace(" They are locked now.", "")
-    return {"headline": headline, "when": when(report["at"]), "cards": cards, "bars": bars, "copies": copies,
+    return {"headline": headline, "quick": report.get("quick", False), "when": when(report["at"]), "cards": cards, "bars": bars, "copies": copies,
             "calls": report["calls"], "reused": report["reused"], "rupees": f"{report['rupees']:.2f}",
             "skipped": sum(r["verdict"] in ("unsteady", "unconfirmed") for r in report["results"])
             + sum(not f["guilty"] for f in report["findings"])}
