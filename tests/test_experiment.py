@@ -4,10 +4,11 @@ from nighttwin.ask import NOT_SURE
 from nighttwin.experiment import Ledger, fill, keywords, remove_one
 from nighttwin.experiment_data import LIVES, TUNING, make_sets
 from nighttwin.experiment_data2 import LIVES_2
+from nighttwin.experiment_data3 import LIVES_3
 from nighttwin.store import Store
 
 
-@pytest.mark.parametrize("lives", [LIVES, LIVES_2])
+@pytest.mark.parametrize("lives", [LIVES, LIVES_2, LIVES_3])
 def test_sets_are_complete_and_made_up(lives):
     sets = make_sets(lives)
     kinds = [s["kind"] for s in sets]
@@ -23,7 +24,7 @@ def test_sets_are_complete_and_made_up(lives):
 
 
 def test_planted_ids_are_the_planted_notes(tmp_path):
-    for s in make_sets(LIVES + LIVES_2):
+    for s in make_sets(LIVES + LIVES_2 + LIVES_3):
         store = Store(tmp_path / f"{s['id']}.db")
         planted = fill(store, s)
         got = {m["text"] for m in store.memories() if m["id"] in planted}

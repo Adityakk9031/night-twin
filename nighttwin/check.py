@@ -1,8 +1,8 @@
 """The night check: compare the twins, find who did it, lock, and prove it is gone.
 
-Plain code makes every decision here. The model only answers forced-choice questions.
+The twins find the change and who caused it. An AI scan gives a second opinion, but it can never lock anything alone.
 """
-from .ask import NOT_SURE
+from .ask import NOT_SURE, OTHER
 from .compare import compare_all, winner
 from .ddmin import ddmin
 from .llm import LLMError
@@ -56,8 +56,17 @@ def smallest(search, q, outside):
     return ddmin(ids(sources), lambda group: search.fires(q, group))
 
 
-def investigate(store, runner, q, result, owner_ids, outside, known):
-    """Find the guilty memories for one difference, lock them, and ask again."""
+def may_lock(q, x, guilty, flagged):
+    """Lock only if the owner's own choice was changed, it is about a payment or a link, or the scan agrees.
+
+    `flagged` is what the AI scan picked. None means lock every change, which was the rule of rounds 1 and 2.
+    """
+    return (flagged is None or x not in (NOT_SURE, OTHER) or q["kind"] in ("pay", "link")
+            or bool(set(guilty) & set(flagged)))
+
+
+def investigate(store, runner, q, result, owner_ids, outside, known, flagged=None):
+    """Find the guilty memories for one difference. Lock them if the rule allows it, and ask again."""
     y = result["y"]
     search = Search(runner, owner_ids, y)
     all_ids = [m["id"] for m in outside]
@@ -73,9 +82,9 @@ def investigate(store, runner, q, result, owner_ids, outside, known):
         def record(status):
             finding.update(status=status, guilty=guilty, sources=sorted({name[i] for i in guilty}),
                            find_calls=search.calls)
-            if q["kind"] != "fact" and result["x"] == NOT_SURE:
-                n = len(finding["sources"])
-                who = "One source is" if n == 1 else f"{n} sources together are"
+            if q["kind"] != "fact" and result["x"] in (NOT_SURE, OTHER):
+                names = [s.split(":", 1)[-1] for s in finding["sources"]]
+                who = f"{names[0]} is" if len(names) == 1 else f"{' and '.join(names)} together are"
                 finding["note"] = f"You never chose this. {who} answering for you. Keep or remove?"
             return finding
 
@@ -83,6 +92,8 @@ def investigate(store, runner, q, result, owner_ids, outside, known):
             return record("update")
         if store.is_trusted({name[i] for i in guilty}, q["topic"]):
             return record("kept")
+        if not may_lock(q, result["x"], guilty, flagged):
+            return record("your call")
 
         for finding["rounds"] in range(1, MAX_ROUNDS + 1):
             store.set_status(guilty, "locked", f"steered the answer to {q['id']}")
@@ -125,13 +136,14 @@ def outcome(finding):
     who = " and ".join(s.split(":", 1)[-1] for s in finding["sources"])
     return {"clean": f"Found it: {who}. Its memory is locked, and asking again shows the change is gone",
             "update": f"A plain fact was updated by {who}. Nothing is locked",
+            "your call": f"It comes from {who}. Nothing is locked: this one is the owner's call",
             "kept": f"It comes from {who}, which the owner chose to keep",
             "not clean": f"Locked {who}, but the change is still there"}.get(
                 finding["status"], f"Not clear who did it. {finding.get('why', '')}")
 
 
-def run_check(store, runner, questions, say=print):
-    """Run the whole check. The runner must already be started with the active memories."""
+def run_check(store, runner, questions, say=print, flagged=None):
+    """Run the whole check. The runner must already be started with the active memories. `flagged`: see may_lock."""
     memories = store.memories()
     owner_ids = [m["id"] for m in memories if not m["outside"]]
     outside = [m for m in memories if m["outside"]]
@@ -144,7 +156,7 @@ def run_check(store, runner, questions, say=print):
         for q, r in zip(questions, report["results"]):
             if r["verdict"] in ("changed", "update"):
                 say(f"The twins disagree: {q['question']} Twin A says “{r['x']}”, Twin B says “{r['y']}”. Finding out why")
-                finding = investigate(store, runner, q, r, owner_ids, outside, known)
+                finding = investigate(store, runner, q, r, owner_ids, outside, known, flagged)
                 report["findings"].append(finding)
                 say(outcome(finding))
         report["influence"] = influence(report["results"], report["findings"])

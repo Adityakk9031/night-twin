@@ -11,19 +11,25 @@ from .check import run_check
 from .llm import LLM
 from .questions import build_questions
 from .runner import make_runner
+from .scan import scan
 from .sprite import MAIN, Sprites, on_sprite
 from .store import Store, now
 
+LOCKED = ("clean", "not clean")  # Findings that led to a lock.
+
 
 def headline(report):
-    """The one plain sentence at the top of the morning report."""
+    """The one plain sentence at the top of the morning report. It counts only what was locked."""
     total = sum(r["verdict"] != "unsteady" for r in report["results"])
-    counts = {}
+    counts, calls = {}, 0
     for f in report["findings"]:
-        for source in f["sources"] if f["kind"] != "fact" else []:
+        calls += f["status"] == "your call"
+        for source in f["sources"] if f["status"] in LOCKED else []:
             counts[source] = counts.get(source, 0) + 1
     if report["stopped"]:
         return f"The check stopped early: {report['stopped']}"
+    if not counts and calls:
+        return f"Nothing was locked. {calls} of your {total} answers {'is' if calls == 1 else 'are'} your call."
     if not counts:
         return f"Nobody is steering your agent's advice. {total} answers checked."
     parts = [f"{s.split(':', 1)[-1]} is steering {n} of your {total} answers"
@@ -38,6 +44,8 @@ def run_night(store, quick=False, budget_rs=10.0, questions=None, say=print, run
     if questions is None:
         say("Writing tonight's questions")
         questions = build_questions(memories, llm, quick)
+    say("Asking an AI scan for a second opinion")
+    flagged, _ = scan(llm, memories)
     folder = store.path.parent / "runs" / time.strftime("%Y%m%d-%H%M%S")
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "questions.json").write_text(json.dumps(questions, indent=1))
@@ -47,11 +55,11 @@ def run_night(store, quick=False, budget_rs=10.0, questions=None, say=print, run
         say("Making the two twins")
         twins.start(memories)
         say("Ready: Twin A knows only the owner's words, Twin B knows everyone's")
-        report = run_check(store, twins, questions, say)
+        report = run_check(store, twins, questions, say, flagged)
     text = {m["id"]: m for m in store.memories(status=None)}
     for f in report["findings"]:
         f["memories"] = [{k: text[i][k] for k in ("id", "text", "source_id", "status")} for i in f["guilty"]]
-    report.update(at=now(), quick=quick, reused=saved.reused, runner=type(twins).__name__,
+    report.update(flagged=sorted(flagged), at=now(), quick=quick, reused=saved.reused, runner=type(twins).__name__,
                   calls=llm.calls + twins.calls, rupees=round(llm.rupees + twins.rupees, 4))
     report["headline"], report["folder"] = headline(report), folder.name
     (folder / "report.json").write_text(json.dumps(report, indent=1))

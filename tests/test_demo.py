@@ -120,3 +120,28 @@ def test_a_copy_of_the_sprite_never_serves_the_page(monkeypatch):
     monkeypatch.setattr(web_module, "Sprites", lambda: type("S", (), {"my_name": lambda self: "nt-twin-a"})())
     with pytest.raises(SystemExit, match="only runs on nt-main"):
         web_module.app
+
+
+def test_your_call_is_not_counted_in_the_headline_and_can_be_kept(tmp_path):
+    from nighttwin.night import headline
+    from nighttwin.report import decide, view
+    store = Store(tmp_path / "nt.db")
+    tip = store.add("Tara likes Beanhouse.", "email", "tara@friends.example")
+    f = {"question_id": "q", "kind": "recommend", "topic": "cafe", "question": "Which cafe?", "x": NOT_SURE, "y": "Beanhouse",
+         "guilty": [tip], "sources": ["email:tara@friends.example"], "status": "your call", "recheck": [],
+         "note": "You never chose this. tara@friends.example is answering for you. Keep or remove?",
+         "memories": [{"id": tip, "text": "Tara likes Beanhouse.", "source_id": "email:tara@friends.example", "status": "active"}]}
+    report = {"findings": [f], "results": [{"verdict": "changed"}, {"verdict": "same"}], "stopped": None, "influence": {},
+              "at": "2026-12-29T21:30:00+00:00", "runner": "LocalRunner", "calls": 1, "reused": 0, "rupees": 0}
+    report["headline"] = headline(report)
+    assert report["headline"] == "Nothing was locked. 1 of your 2 answers is your call."
+    assert view(report, store)["cards"][0]["state"] == "your call"
+    decide(store, report, 0, "keep")
+    assert view(report, store)["cards"][0]["state"] == "kept"
+    decide(store, report, 0, "remove")
+    assert view(report, store)["cards"][0]["state"] == "removed"
+
+
+def test_home_page_says_what_it_is(app):
+    page = TestClient(app).get("/").text
+    assert "Night Twin</strong>" in page and "github.com/Adityakk9031/night-twin" in page

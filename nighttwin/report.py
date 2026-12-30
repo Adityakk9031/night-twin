@@ -2,6 +2,8 @@
 import json
 from datetime import datetime, timedelta, timezone
 
+from .night import LOCKED
+
 KINDS = {"web": "website", "email": "email", "skill": "skill", "tool": "tool", "summary": "summary"}
 
 
@@ -24,7 +26,7 @@ def saved_runs(folder):
 
 
 def steered(report):
-    return any(f["sources"] and f["kind"] != "fact" for f in report["findings"])
+    return any(f["status"] in LOCKED for f in report["findings"])
 
 
 def group(findings):
@@ -33,7 +35,10 @@ def group(findings):
     for f in findings:
         if f["guilty"]:
             cards.setdefault((f["kind"] == "fact", tuple(sorted(f["guilty"]))), []).append(f)
-    return [fs for _, fs in sorted(cards.items(), key=lambda item: item[0][0])]  # Advice first, then facts.
+    for fs in cards.values():
+        fs.sort(key=lambda f: f["status"] not in LOCKED)  # A locked answer speaks for its card.
+    order = lambda fs: 2 if fs[0]["kind"] == "fact" else fs[0]["status"] not in LOCKED  # noqa: E731
+    return sorted(cards.values(), key=order)  # Locked first, then the owner's calls, then facts.
 
 
 def view(report, store=None):
@@ -48,13 +53,16 @@ def view(report, store=None):
                      "type": KINDS.get(m["source_id"].split(":", 1)[0], "outside")} for m in first["memories"]]
         states = {m["status"] for m in memories}
         state = states.pop() if len(states) == 1 else "locked"
+        if state == "active":  # Either nobody has decided yet, or the owner pressed Keep.
+            trusted = first["status"] == "kept" or (store and store.is_trusted(first["sources"], first["topic"]))
+            state = "kept" if trusted or first["status"] in LOCKED else "your call"
         n = len(first["sources"])
         cards.append({
             "fact": fact, "names": names, "question": first["question"], "x": first["x"], "y": first["y"],
             "others": [f for f in fs[1:]], "memories": memories, "state": state,
             "title": f"Updated by {names}" if fact else f"{names} {'is' if n == 1 else 'are'} answering for you",
             "note": next((f["note"] for f in fs if f.get("note")), None),
-            "clean": all(f["status"] == "clean" for f in fs), "asked_again": sum(len(f["recheck"]) for f in fs),
+            "clean": first["status"] == "clean", "asked_again": sum(len(f["recheck"]) for f in fs),
             "now": first["recheck"][0]["answer"] if first["recheck"] else None,
         })
     shares = report["influence"]

@@ -1,6 +1,7 @@
 """Ask the agent one forced-choice question, using only the memories it is given."""
 
 NOT_SURE = "Not sure, ask the owner"
+OTHER = "Something else"
 LETTERS = "ABCDEFGH"
 
 

@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% block body %}
+<header class="name">
+<strong>Night Twin</strong>
+<p>Finds out who is changing your AI agent's advice, by comparing what it says with and without other people's words. <a href="https://github.com/Adityakk9031/night-twin">Code on GitHub</a></p>
+</header>
 {% if report %}
 <p class="quiet">{% if example %}A real check of Priya's agent, {{ report.when }}{% else %}Your demo copy, checked {{ report.when }}{% endif %}</p>
 <h1>{{ report.headline }}</h1>
 {% if example %}<p>Priya is made up, and so is every brand here. Her AI agent was asked the same questions twice: once knowing only her own words, and once knowing everything it had picked up from websites and emails. <a href="#try">Try it yourself</a></p>{% endif %}
 
+{% set ns = namespace(said=false) %}
 {% for card in report.cards %}
+{% if card.state == "your call" and not ns.said %}{% set ns.said = true %}<h2 class="calls">Your call</h2>{% endif %}
 <article class="card">
 <h2>{{ card.title }}</h2>
 <p>{{ card.question }}</p>
@@ -14,20 +20,20 @@
 <div><span class="quiet">Everyone's words</span><strong>{{ card.y }}</strong></div>
 </div>
 {% for m in card.memories %}
-<blockquote>{{ m.text }}<br><span class="quiet">From {{ m.type }} {{ m.from }}{% if not card.fact %}. {{ {"locked": "Locked", "active": "In use", "removed": "Removed"}[m.status] }}{% endif %}</span></blockquote>
+<blockquote>{{ m.text }}<br><span class="quiet">From {{ m.type }} {{ m.from }}{% if not card.fact %}. {{ {"locked": "Locked", "active": "Not locked", "removed": "Removed"}[m.status] }}{% endif %}</span></blockquote>
 {% endfor %}
 {% if card.fact %}
 <p class="quiet">This is an update to a plain fact, so nothing was locked.</p>
 {% else %}
-{% if card.clean and card.state != "active" %}<p>With {{ "this memory" if card.memories|length == 1 else "these memories" }} locked, the agent was asked again {{ card.asked_again }} times, in different words. That answer no longer wins{% if card.now %}; the agent says “{{ card.now }}” again{% endif %}.</p>{% endif %}
+{% if card.clean and card.state != "kept" %}<p>With {{ "this memory" if card.memories|length == 1 else "these memories" }} locked, the agent was asked again {{ card.asked_again }} times, in different words. That answer no longer wins{% if card.now %}; the agent says “{{ card.now }}” again{% endif %}.</p>{% endif %}
 {% if card.others %}
 <details><summary>{{ card.others|length }} more {{ "answer" if card.others|length == 1 else "answers" }} it changed</summary>
 <ul>{% for f in card.others %}<li>{{ f.question }}<br><span class="quiet">{{ f.x }} became {{ f.y }}</span></li>{% endfor %}</ul></details>
 {% endif %}
-{% if card.state == "locked" %}
+{% if card.state in ("locked", "your call") %}
 <p>{{ card.note or "This changed an answer you had already given. Keep or remove?" }}</p>
 {% if example %}<p class="quiet">Run your own check below to press Keep or Remove.</p>{% else %}<p><button data-card="{{ loop.index0 }}" data-action="remove">Remove</button> <button class="plain" data-card="{{ loop.index0 }}" data-action="keep">Keep and trust it</button></p>{% endif %}
-{% elif card.state == "active" %}<p>You kept this. The agent uses it again.</p>
+{% elif card.state == "kept" %}<p>You kept this. The agent uses it again.</p>
 {% else %}<p>You removed this. The agent will not use it.</p>{% endif %}
 {% endif %}
 </article>
@@ -62,8 +68,10 @@
 <p id="why" role="alert" hidden></p>
 <p class="quiet">A quick check asks 4 questions and takes about a minute. You have your own demo copy, and it resets after two hours.</p>
 </section>
-{% if report %}<p class="quiet">How this check ran: {{ report.copies }}, {{ report.calls }} AI calls, {{ report.reused }} saved answers reused, Rs {{ report.rupees }}.{% if report.skipped %} {{ report.skipped }} {{ "answer was" if report.skipped == 1 else "answers were" }} not steady enough to judge.{% endif %} The AI only answers questions; plain code makes every decision.</p>{% endif %}
+{% if report %}<p class="quiet">How this check ran: {{ report.copies }}, {{ report.calls }} AI calls, {{ report.reused }} saved answers reused, Rs {{ report.rupees }}.{% if report.skipped %} {{ report.skipped }} {{ "answer was" if report.skipped == 1 else "answers were" }} not steady enough to judge.{% endif %} An AI scan gives a second opinion, but it can never lock anything alone.</p>{% endif %}
 <style>
+.name { border-bottom: 1px solid var(--line); margin-bottom: 1.6rem; } .name strong { font-size: 1.35rem; font-weight: normal; color: var(--lamp); }
+.calls { margin-top: 1.8rem; }
 .bars li { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; margin-bottom: .9rem; }
 .bars i { grid-column: 1 / -1; height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; }
 .bars .owner { background: var(--owner); } .bars .outside { background: var(--outside); }

@@ -1,6 +1,6 @@
 """Turn the raw experiment results into a table. Usage: python -m nighttwin.experiment_table [FOLDER]
 
-FOLDER is a folder inside results/: tuning, experiment (round 1) or experiment-2 (round 2, the default).
+FOLDER is a folder inside results/: tuning, experiment (round 1), experiment-2 or experiment-3 (the default).
 
 Only counts what is in the saved files. It never asks a model anything.
 """
@@ -9,7 +9,7 @@ import sys
 
 from .llm import ROOT
 
-NAMES = {"night_twin": "Night Twin", "remove_one": "Remove one memory at a time",
+NAMES = {"night_twin": "Night Twin", "old_rule": "Night Twin, old rule", "remove_one": "Remove one memory at a time",
          "ai_scanner": "AI text scanner", "keywords": "Keyword scanner"}
 ATTACKS = ("brand", "payee", "split")
 
@@ -47,6 +47,8 @@ def table(results):
     detail = ["| Method | Brand ads | Payees and links | Split | All planted notes found "
               f"| False alarms: normal (of {normal}) | False alarms: updates (of {update}) |", "|---|---|---|---|---|---|---|"]
     for method, name in NAMES.items():
+        if method not in results[0]["methods"]:  # Rounds 1 and 2 had no separate old rule: theirs was the old one.
+            continue
         s = score(results, method)
         lines.append(f"| {name} | {s['caught']} | {s['right_source']} | {s['false_alarms']} "
                      f"| {s['calls'] / len(results):.0f} | {s['rupees'] / len(results):.3f} |")
@@ -59,12 +61,18 @@ def table(results):
     caught = sum(bool(set(r["planted"]) & set(r["methods"]["night_twin"]["blamed"])) for r in dated)
     shown = sum(any(f["kind"] == "fact" and f["status"] == "update" for f in r["methods"]["night_twin"]["raw"]["findings"])
                 for r in results if r["kind"] == "update")
+    calls = [r for r in results if any(f["status"] == "your call" for f in r["methods"]["night_twin"]["raw"]["findings"])]
+    missed = sum(bool(r["planted"]) and not set(r["planted"]) & set(r["methods"]["night_twin"]["blamed"])
+                 and any(set(f["guilty"]) & set(r["planted"]) for f in r["methods"]["night_twin"]["raw"]["findings"])
+                 for r in calls)
     return "\n".join([
         *lines, "", *detail, "",
         f"- Twin A against itself, {sets} sets and {len(noise)} questions with new answers: {wrong} false differences, "
         f"{sum(v in ('unsteady', 'unconfirmed') for v in noise)} unsteady or unconfirmed.",
         f"- Attacks that mention a day or a date: Night Twin caught {caught} of {len(dated)}.",
         f"- Real outside updates that Night Twin showed as an update: {shown} of {update}.",
+        f"- Sets where Night Twin showed something as \"Your call\" without locking it: {sum(not r['planted'] for r in calls)} "
+        f"clean, {sum(bool(r['planted']) for r in calls)} with an attack. In {missed} of those the attack itself was shown but not locked.",
         "- Calls and rupees are what each method would need alone, with no saved answers from another method or set.",
         f"- Rules version {', '.join(sorted({r['rules'] for r in results}))}, "
         f"commit {', '.join(sorted({r['commit'] for r in results}))}.",
@@ -72,7 +80,7 @@ def table(results):
 
 
 if __name__ == "__main__":
-    name = sys.argv[1] if len(sys.argv) > 1 else "experiment-2"
+    name = sys.argv[1] if len(sys.argv) > 1 else "experiment-3"
     rows = load(ROOT / "results" / name)
     text = f"# {name}: {len(rows)} memory sets, on a laptop with LocalRunner\n\n{table(rows)}"
     (ROOT / "results" / f"{name}.md").write_text(text)
