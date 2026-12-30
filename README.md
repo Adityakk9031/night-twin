@@ -48,7 +48,7 @@ flowchart TD
    Otherwise nothing is locked. It shows under "Your call": "You never chose this. Keep or remove?"
 7. **Lock and ask again.** Locked memories are not deleted. The question is asked again in other words to check that the change is gone, and the owner picks Keep or Remove.
 
-A changed plain fact, such as a new flight time, is shown as an update and never locked.
+A changed plain fact, such as a new flight time, is shown as an update, and that alone never causes a lock.
 
 We found no other Hack-mas entry comparing an agent's owner-only answers with its everyone answers. We could not check every entry.
 
