@@ -165,7 +165,7 @@ To run a night check on the demo data, and to repeat the experiment:
 .venv/bin/python -m nighttwin.experiment --round 3 --budget-rs 40
 ```
 
-The last command refuses to mix new results with the saved ones, so move `results/experiment-3` away first. A full round takes about an hour.
+The demo data is all honest, so that check should say nobody is steering. The experiment skips every set that already has a saved result, so move `results/experiment-3` away first to run it again. A full round takes about an hour.
 
 ## Run it on Fly
 
