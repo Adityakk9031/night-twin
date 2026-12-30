@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .ask import ask
-from .llm import LLM
+from .llm import LLM, ROOT
 from .sprite import TWINS, Sprites
 from .store import Store
 
@@ -27,15 +27,17 @@ def answer_jobs(store, llm, jobs, parallel=1):
         return list(pool.map(one, jobs))
 
 
-def keep_only_owner(data):
+def keep_only_owner(data, everything=None):
     """Turn a full copy of the agent's data folder into Twin A's: owner memories and nothing else.
 
     The database is rebuilt, not edited, because its events and old pages also hold outside text.
-    Saved answers, reports and logs go too.
+    Saved answers, reports and logs go too. `everything` is the folder above, with all visitors' demo copies.
     """
     data = Path(data)
     rows = [m for m in Store(data / "nt.db").memories() if not m["outside"]]
     shutil.rmtree(data)
+    if everything:
+        shutil.rmtree(everything, ignore_errors=True)
     Store(data / "twin.db").copy_in(rows)
 
 
@@ -56,7 +58,7 @@ def become(twin, data):
         subprocess.run(["sprite-env", "automation", "pause", timer["name"]], check=True, capture_output=True)
     path = Path(data) / "nt.db"
     if twin == "a":
-        keep_only_owner(data)
+        keep_only_owner(data, ROOT / "data")
         path = Path(data) / "twin.db"
         here = Path(__file__).parent
         shutil.rmtree(here / "__pycache__", ignore_errors=True)

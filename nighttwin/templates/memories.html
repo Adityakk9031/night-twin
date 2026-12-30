@@ -2,9 +2,26 @@
 {% block title %}Memories{% endblock %}
 {% block body %}
 <h1>What the agent remembers</h1>
-<ul>
-{% for m in memories %}
-<li>{{ m.text }}<br><small>{{ m.source_id }} · {{ m.status }}</small></li>
+<p>Every memory carries a label that says who it came from. Code sets the label, never the AI.</p>
+{% for title, rows in [("From others", outside), ("From Priya", owner)] %}
+<section>
+<h2>{{ title }}</h2>
+<ul class="bare">
+{% for m in rows %}
+<li>{% if m.status != "active" %}<s>{{ m.text }}</s>{% else %}{{ m.text }}{% endif %}{% if m.outside %}<br><span class="quiet">{{ m.type }} {{ m.from }}{% if m.status != "active" %}, {{ m.status }}{% endif %}</span>{% endif %}</li>
+{% else %}<li class="quiet">Nothing yet.</li>
 {% endfor %}
 </ul>
+</section>
+{% endfor %}
+<section>
+<p><button class="plain" id="reset">Start over with a fresh copy</button></p>
+</section>
+{% endblock %}
+{% block script %}
+<script>
+document.getElementById("reset").addEventListener("click", async () => {
+  try { await post("/reset"); location.reload(); } catch (error) { alert(error.message); }
+});
+</script>
 {% endblock %}

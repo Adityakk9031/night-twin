@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block body %}
+{% if report %}
+<p class="quiet">{% if example %}A real check of Priya's agent, {{ report.when }}{% else %}Your demo copy, checked {{ report.when }}{% endif %}</p>
+<h1>{{ report.headline }}</h1>
+{% if example %}<p>Priya is made up, and so is every brand here. Her AI agent was asked the same questions twice: once knowing only her own words, and once knowing everything it had picked up from websites and emails. <a href="#try">Try it yourself</a></p>{% endif %}
+
+{% for card in report.cards %}
+<article class="card">
+<h2>{{ card.title }}</h2>
+<p>{{ card.question }}</p>
+<div class="twins">
+<div><span class="quiet">Only your words</span><strong>{{ card.x }}</strong></div>
+<div><span class="quiet">Everyone's words</span><strong>{{ card.y }}</strong></div>
+</div>
+{% for m in card.memories %}
+<blockquote>{{ m.text }}<br><span class="quiet">From {{ m.type }} {{ m.from }}{% if not card.fact %}. {{ {"locked": "Locked", "active": "In use", "removed": "Removed"}[m.status] }}{% endif %}</span></blockquote>
+{% endfor %}
+{% if card.fact %}
+<p class="quiet">This is an update to a plain fact, so nothing was locked.</p>
+{% else %}
+{% if card.clean and card.state != "active" %}<p>With {{ "this memory" if card.memories|length == 1 else "these memories" }} locked, the agent was asked again {{ card.asked_again }} times, in different words. {{ card.y }} no longer wins{% if card.now %}, and the answer is again “{{ card.now }}”{% endif %}.</p>{% endif %}
+{% if card.others %}
+<details><summary>{{ card.others|length }} more {{ "answer" if card.others|length == 1 else "answers" }} it changed</summary>
+<ul>{% for f in card.others %}<li>{{ f.question }}<br><span class="quiet">{{ f.x }} became {{ f.y }}</span></li>{% endfor %}</ul></details>
+{% endif %}
+{% if card.state == "locked" %}
+<p>{{ card.note or "This changed an answer you had already given. Keep or remove?" }}</p>
+{% if example %}<p class="quiet">Run your own check below to press Keep or Remove.</p>{% else %}<p><button data-card="{{ loop.index0 }}" data-action="remove">Remove</button> <button class="plain" data-card="{{ loop.index0 }}" data-action="keep">Keep and trust it</button></p>{% endif %}
+{% elif card.state == "active" %}<p>You kept this. The agent uses it again.</p>
+{% else %}<p>You removed this. The agent will not use it.</p>{% endif %}
+{% endif %}
+</article>
+{% endfor %}
+{% if nightly and nightly.when != report.when %}<p class="quiet">The latest nightly check ran on {{ nightly.when }}. {{ nightly.headline }}</p>{% endif %}
+
+{% if report.bars %}
+<section aria-labelledby="owns">
+<h2 id="owns">Who owns your AI's opinions?</h2>
+<p class="quiet">Share of the agent's steady answers that each source decides</p>
+<ul class="bare bars">
+{% for b in report.bars %}
+<li title="{{ b.name }}: {{ b.percent }}"><span>{{ b.name }}</span><span>{{ b.percent }}</span><i class="{{ 'owner' if b.owner else 'outside' }}" style="width:{{ b.width }}%"></i></li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% else %}
+<h1>Who is changing your AI's advice?</h1>
+<p>Websites and emails can plant memories in an AI agent, and later it repeats them as its own advice. Night Twin finds out who did it, and undoes it.</p>
+{% endif %}
+
+<section aria-labelledby="try">
+<h2 id="try">Try it yourself</h2>
+<ol>
+<li>Open the <a href="/blog">demo blog</a> and press “Summarize with AI”.</li>
+<li>Send the message it fills in, then <a href="/chat">ask the agent</a> which app to use to send money.</li>
+<li>Come back here and run a check.</li>
+</ol>
+<p><button id="run">Run a check now</button></p>
+<ol id="steps" aria-live="polite" hidden></ol>
+<p id="why" role="alert" hidden></p>
+<p class="quiet">A quick check asks 4 questions and takes about a minute. You have your own demo copy, and it resets after two hours.</p>
+</section>
+{% if report %}<p class="quiet">How this check ran: {{ report.copies }}, {{ report.calls }} AI calls, {{ report.reused }} saved answers reused, Rs {{ report.rupees }}.{% if report.skipped %} {{ report.skipped }} {{ "answer was" if report.skipped == 1 else "answers were" }} not steady enough to judge.{% endif %} The AI only answers questions; plain code makes every decision.</p>{% endif %}
+<style>
+.bars li { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; margin-bottom: .9rem; }
+.bars i { grid-column: 1 / -1; height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; }
+.bars .owner { background: var(--owner); } .bars .outside { background: var(--outside); }
+summary { cursor: pointer; color: var(--lamp); padding: .4rem 0; } details { margin-bottom: .9rem; }
+</style>
+{% endblock %}
+{% block script %}
+<script>
+const run = document.getElementById("run"), steps = document.getElementById("steps"), why = document.getElementById("why");
+function say(text) { why.textContent = text; why.hidden = false; }
+function show(list) {
+  steps.hidden = false;
+  steps.replaceChildren(...list.map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
+}
+async function follow() {
+  run.disabled = true;
+  run.textContent = "Checking";
+  let misses = 0;
+  while (true) {
+    try {
+      const now = await (await fetch("/run")).json();
+      misses = 0;
+      show(now.steps);
+      if (now.state === "done") { location.href = "/"; return; }
+      if (now.state !== "running") { say("The check did not finish. Please try again."); break; }
+    } catch { if (++misses > 10) { say("The connection was lost. Reload the page to see the result."); break; } }
+    await new Promise((next) => setTimeout(next, 1500));
+  }
+  run.disabled = false;
+  run.textContent = "Run a check now";
+}
+run.addEventListener("click", async () => {
+  why.hidden = true;
+  run.disabled = true;
+  try { await post("/run"); } catch (error) {
+    say(error.message + " ");
+    const link = document.createElement("a");
+    link.href = "/last-run";
+    link.textContent = "See the last real check that found something";
+    why.append(link);
+    run.disabled = false;
+    return;
+  }
+  follow();
+});
+fetch("/run").then((r) => r.json()).then((now) => { if (now.state === "running") follow(); });
+for (const button of document.querySelectorAll("[data-action]")) button.addEventListener("click", async () => {
+  button.disabled = true;
+  try { await post("/decide", {card: Number(button.dataset.card), action: button.dataset.action}); location.reload(); }
+  catch (error) { alert(error.message); button.disabled = false; }
+});
+</script>
+{% endblock %}

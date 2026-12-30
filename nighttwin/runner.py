@@ -1,4 +1,5 @@
 """Where the twins live. The check only uses start, ask, ask_both and stop."""
+import fcntl
 import json
 import os
 import shutil
@@ -21,6 +22,7 @@ class Runner:
     def __init__(self, budget_rs, answers=None):
         self.budget_rs, self.calls, self.rupees = budget_rs, 0, 0.0
         self.saved = answers  # An Answers file, or None to always ask again.
+        self.say = lambda step: None
         self.notes = None  # Filled by start(). Without it, saved answers would match the wrong memories.
 
     def start(self, memories):
@@ -116,6 +118,7 @@ class ForkRunner(Runner):
         super().__init__(budget_rs, answers)
         self.data = Path(data or ROOT / "data")
         self.sprites = sprites or Sprites()
+        self.turn = None
 
     def _python(self, twin, *args):
         """Run the twin program on a twin."""
@@ -127,10 +130,16 @@ class ForkRunner(Runner):
         name = self.sprites.my_name()
         if name != MAIN:
             raise SpriteError(f"The night check only runs on {MAIN}. This is {name}.")
-        self.stop()  # Leftovers from a crashed run.
+        # The 3 AM check and a visitor's check use the same two names, so they take turns.
+        self.turn = open(Path(tempfile.gettempdir()) / "night-twin.lock", "w")
+        fcntl.flock(self.turn, fcntl.LOCK_EX)
+        self._delete_twins()  # Leftovers from a crashed run.
+        self.say(f"Saving a checkpoint of {MAIN}")
         checkpoint = self.sprites.checkpoint()
+        self.say("Copying it into two new Sprites")
         for twin in TWINS:
             self.sprites.fork(checkpoint, twin)
+        self.say("Deleting every outside memory from Twin A, and checking both are offline")
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(self._prepare, TWINS))
 
@@ -157,6 +166,16 @@ class ForkRunner(Runner):
         return total
 
     def stop(self):
+        if self.turn is None:  # Another check may own the twins now.
+            return
+        try:
+            self._delete_twins()
+            self.say("Both twins are deleted")
+        finally:
+            self.turn.close()  # Also gives up the turn.
+            self.turn = None
+
+    def _delete_twins(self):
         problems = []
         for name in TWINS.values():
             try:

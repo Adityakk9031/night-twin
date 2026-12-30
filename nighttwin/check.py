@@ -120,6 +120,16 @@ def influence(results, findings):
     return scores
 
 
+def outcome(finding):
+    """One plain sentence for the progress list."""
+    who = " and ".join(s.split(":", 1)[-1] for s in finding["sources"])
+    return {"clean": f"Found it: {who}. Its memory is locked, and asking again shows the change is gone",
+            "update": f"A plain fact was updated by {who}. Nothing is locked",
+            "kept": f"It comes from {who}, which the owner chose to keep",
+            "not clean": f"Locked {who}, but the change is still there"}.get(
+                finding["status"], f"Not clear who did it. {finding.get('why', '')}")
+
+
 def run_check(store, runner, questions, say=print):
     """Run the whole check. The runner must already be started with the active memories."""
     memories = store.memories()
@@ -133,10 +143,10 @@ def run_check(store, runner, questions, say=print):
         known = []
         for q, r in zip(questions, report["results"]):
             if r["verdict"] in ("changed", "update"):
-                say(f"The twins disagree: {q['question']}  A: {r['x']}  B: {r['y']}. Finding out why")
+                say(f"The twins disagree: {q['question']} Twin A says “{r['x']}”, Twin B says “{r['y']}”. Finding out why")
                 finding = investigate(store, runner, q, r, owner_ids, outside, known)
                 report["findings"].append(finding)
-                say(f"  {finding['status']}: {', '.join(finding['sources']) or finding.get('why', '')}")
+                say(outcome(finding))
         report["influence"] = influence(report["results"], report["findings"])
     except LLMError as error:
         report["stopped"] = str(error)

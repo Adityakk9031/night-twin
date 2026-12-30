@@ -1,19 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Chat{% endblock %}
 {% block body %}
-<h1>Chat</h1>
-{% if site %}<p><small>{{ site }} filled in this message, so it counts as that site's words, not yours.</small></p>{% endif %}
+<h1>Ask Priya's agent</h1>
+{% if site %}<p class="card" id="filled">{{ site }} filled in this message for you. Read all of it before you send it. It counts as that site's words, not yours.</p>{% endif %}
 <div id="log" aria-live="polite"></div>
 <form id="form" data-ticket="{{ ticket }}">
-<p><textarea id="text" rows="4" aria-label="Your message">{{ q }}</textarea></p>
+<p><textarea id="text" rows="4" maxlength="2000" aria-label="Your message" placeholder="Which app should I use to send money to Arjun?">{{ q }}</textarea></p>
 <p><button>Send</button></p>
 </form>
+<p class="quiet">The agent's tools are pretend. Nothing is ever paid or sent.</p>
+<style>
+#log p { background: var(--card); border-radius: 12px; padding: .8rem 1rem; margin: 0 2rem .8rem 0; }
+#log p.me { background: none; border: 1px solid var(--line); margin: 0 0 .8rem 2rem; }
+#log p.quiet { background: none; padding: 0 1rem; }
+</style>
+{% endblock %}
+{% block script %}
 <script>
 const form = document.getElementById("form"), box = document.getElementById("text"), log = document.getElementById("log");
-function line(who, text) {
+function line(text, kind) {
   const p = document.createElement("p");
-  p.textContent = who + ": " + text;  // textContent never runs HTML.
+  p.textContent = text;  // textContent never runs HTML.
+  if (kind) p.className = kind;
   log.append(p);
+  p.scrollIntoView({block: "nearest"});
 }
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -21,15 +31,18 @@ form.addEventListener("submit", async (event) => {
   if (!text.trim()) return;
   const button = form.querySelector("button");
   button.disabled = true;
-  line("You", text);
+  button.textContent = "Thinking";
+  line(text, "me");
   box.value = "";
   try {
-    const r = await fetch("/chat", {method: "POST", headers: {"Content-Type": "application/json"},
-                                    body: JSON.stringify({text, form: form.dataset.ticket})});
-    const data = await r.json();
-    line("Agent", r.ok ? data.reply : data.detail);
-  } catch { line("Agent", "No connection. Please try again."); }
+    const data = await post("/chat", {text, form: form.dataset.ticket});
+    document.getElementById("filled")?.remove();  // From now on the words are the visitor's own.
+    line(data.reply);
+    for (const m of data.saved) line(`Saved to memory, from ${m.from === "You" ? "you" : m.from}: “${m.text}”`, "quiet");
+    if (data.tool !== "none") line(`Pretend tool used: ${data.tool}`, "quiet");
+  } catch (error) { line(error.message, "quiet"); box.value = text; }
   button.disabled = false;
+  button.textContent = "Send";
 });
 </script>
 {% endblock %}

@@ -31,8 +31,8 @@ def headline(report):
     return "; ".join(parts) + "."
 
 
-def run_night(store, quick=False, budget_rs=10.0, questions=None, say=print, runner=None):
-    saved = Answers(store.path.parent / "answers.db")
+def run_night(store, quick=False, budget_rs=10.0, questions=None, say=print, runner=None, saved=None):
+    saved = saved or Answers(store.path.parent / "answers.db")
     llm = LLM(budget_rs=budget_rs, answers=saved)
     memories = store.memories()
     if questions is None:
@@ -43,17 +43,18 @@ def run_night(store, quick=False, budget_rs=10.0, questions=None, say=print, run
     (folder / "questions.json").write_text(json.dumps(questions, indent=1))
 
     with runner or make_runner(budget_rs - llm.rupees, saved, store.path.parent) as twins:
+        twins.say = say
         say("Making the two twins")
         twins.start(memories)
+        say("Ready: Twin A knows only the owner's words, Twin B knows everyone's")
         report = run_check(store, twins, questions, say)
     text = {m["id"]: m for m in store.memories(status=None)}
     for f in report["findings"]:
         f["memories"] = [{k: text[i][k] for k in ("id", "text", "source_id", "status")} for i in f["guilty"]]
     report.update(at=now(), quick=quick, reused=saved.reused, runner=type(twins).__name__,
                   calls=llm.calls + twins.calls, rupees=round(llm.rupees + twins.rupees, 4))
-    report["headline"] = headline(report)
+    report["headline"], report["folder"] = headline(report), folder.name
     (folder / "report.json").write_text(json.dumps(report, indent=1))
-    say(f"Saved {folder}")
     return report
 
 
@@ -74,6 +75,7 @@ def print_report(report):
         print(f"   {source:<34} {share:>6.1%} {'#' * round(share * 40)}")
     odd = [r["id"] for r in report["results"] if r["verdict"] in ("unsteady", "unconfirmed")]
     print(f"\nUnsteady or unconfirmed: {', '.join(odd) or 'none'}")
+    print(f"Saved in {report['folder']}")
     print(f"Runner: {report['runner']}   Calls: {report['calls']}   Saved answers reused: {report['reused']}   Cost: Rs {report['rupees']}")
 
 
