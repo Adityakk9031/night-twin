@@ -17,6 +17,14 @@
 {% if e.hidden %}<p class="quiet">The marked text is hidden from you: {{ e.hidden|join(", ") }}. Hidden text is not always an attack, so nothing is blocked here.</p>{% endif %}
 </article>
 {% endfor %}
+<section aria-labelledby="real">
+<h2 id="real">Why this is real</h2>
+<ul>
+<li>A researcher showed that hidden white text in an email could change the summary Google's Gemini writes in Gmail. Google said it had seen no real attacks like it. <a href="https://www.bleepingcomputer.com/news/security/google-gemini-flaw-hijacks-email-summaries-for-phishing/">BleepingComputer, 2025</a></li>
+<li>Microsoft found over 50 prompts from 31 companies that try to plant a memory in people's AI assistants. <a href="https://www.microsoft.com/en-us/security/blog/2026/02/10/ai-recommendation-poisoning/">Microsoft, 2026</a></li>
+<li>Researchers tried attacks that had worked in their lab on the ChatGPT and Claude websites. In 24 of 25 cases, each one saved the planted memory. <a href="https://arxiv.org/abs/2605.15338">Research paper, 2026</a></li>
+</ul>
+</section>
 <style>
 .sides { display: grid; gap: 1rem; margin-top: .8rem; }
 .sides div { border-top: 2px solid var(--line); padding-top: .5rem; } .sides div + div { border-color: var(--lamp); }

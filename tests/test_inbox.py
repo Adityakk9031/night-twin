@@ -123,3 +123,11 @@ def test_each_visitor_has_an_own_copy_and_the_money_limit_holds(tmp_path):
 
 def test_twin_a_does_not_keep_the_saved_emails():
     assert "inbox.py" not in TWIN_CODE
+
+
+def test_the_home_page_leads_to_the_inbox_and_the_inbox_shows_its_sources(tmp_path):
+    client = TestClient(create_app(data=tmp_path))
+    home, page = client.get("/").text, client.get("/inbox").text
+    assert '<a class="button" href="/inbox">Try the inbox demo</a>' in home.split('id="check"')[0]
+    for link in ("bleepingcomputer.com/news/security/google-gemini-flaw", "ai-recommendation-poisoning", "arxiv.org/abs/2605.15338"):
+        assert link in page.split("Why this is real")[1]

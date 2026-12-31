@@ -10,11 +10,15 @@
 
 AI agents remember things. Websites, emails and skills can plant memories in them, and weeks later the agent repeats those as its own advice.
 
-- **It already happens.** Microsoft found [over 50 such prompts from 31 companies in 14 industries](https://www.microsoft.com/en-us/security/blog/2026/02/10/ai-recommendation-poisoning/), often behind a "Summarize with AI" button.
-- **It works on real products.** Researchers took attacks that had worked in their lab and tried them on the ChatGPT and Claude websites. Each saved the planted memory in [24 of 25 cases](https://arxiv.org/abs/2605.15338).
-- **It can hide.** An attack can be split into [several memories that each look harmless](https://arxiv.org/abs/2608.01637).
+An attack can also be split into [several memories that each look harmless](https://arxiv.org/abs/2608.01637).
 
 The usual advice is to read through your agent's memories yourself. Night Twin compares its answers instead.
+
+## Why this is real
+
+- **Hidden text in an email can fool an AI summary.** A researcher showed it with [Google's Gemini in Gmail](https://www.bleepingcomputer.com/news/security/google-gemini-flaw-hijacks-email-summaries-for-phishing/). Google said it had seen no real attacks like it.
+- **Companies already try to plant memories.** Microsoft found [over 50 such prompts from 31 companies in 14 industries](https://www.microsoft.com/en-us/security/blog/2026/02/10/ai-recommendation-poisoning/), often behind a "Summarize with AI" button.
+- **It works on real products.** Researchers took attacks that had worked in their lab and tried them on the ChatGPT and Claude websites. Each saved the planted memory in [24 of 25 cases](https://arxiv.org/abs/2605.15338).
 
 ## How it works
 
