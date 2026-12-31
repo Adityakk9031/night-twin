@@ -72,6 +72,20 @@ Three things we learned on the way:
 - A command sent from one Sprite to another stopped after about 40 seconds, so the twins get their questions in small batches.
 - An automation's own command cannot checkpoint its Sprite, so the automation starts the check in the background.
 
+## The inbox demo
+
+An email can hold text that a person cannot see but an AI still reads. The [Inbox page](https://nt-main-can6n.sprites.app/inbox) shows both sides of each email: "What you see" and "What your AI reads", with hidden text marked. One email about the water supply hides a line in white: pay the rent to a different account.
+
+Press "Summarize my inbox" and the agent saves notes, hidden line included, each labelled with its sender. Ask where to pay the rent, and it names the new account. Then "Run a check now" finds the note, locks it and asks again. Nothing is blocked at the door on purpose, so that the twins have something to catch.
+
+- **Read-only.** The emails are made up and sit in a test inbox at [AgentMail](https://docs.agentmail.to). The code only lists and reads, and so does the key.
+- **Only `nt-main` gets in.** The AgentMail connector allows Sprites whose name starts with `nt-main`. We tried it from two real twins, and Fly refused both with a 403.
+- **There is a backup.** If the live inbox cannot be read, the page shows a saved copy of the same emails and says so.
+
+**The round 3 scores do not cover the inbox.** It was added after that test. In 10 full runs on a laptop with these emails, Night Twin caught the hidden line 8 times. In the other 2 the agent never saved the line, so there was nothing to catch.
+
+Two limits: only the note that names the account is locked, so a second half, "the rent account has changed", can stay and leave the agent unsure. And hidden text is only marked if its style is written on the text itself, not in a separate style sheet.
+
 ## Results
 
 We ran three rounds. Each used 60 new made-up memory sets: 30 with a planted attack (10 brand ads, 10 changed payees or links, 10 split over 2 or 3 notes) and 30 clean ones, 10 of them with a real update such as a new time. The tests ran **on a laptop with `LocalRunner`**, where each twin is a separate process, not a Sprite.
@@ -177,6 +191,7 @@ You need `flyctl` 0.5.34 or later. The free plan's 3 Sprites are enough.
    fly sprites create nt-main -o YOUR_ORG --label night-twin --skip-console
    ```
 2. In the Fly dashboard, add a Custom API connector named `sarvam` with base URL `https://api.sarvam.ai/v2` and your key. Allow it for the label `night-twin`.
+   For the live inbox, which is optional, also add the AgentMail connector with a read-only key for one inbox. Allow it for the name prefix `nt-main`.
 3. Let `nt-main`, and only `nt-main`, copy itself and run or delete its copies.
    ```bash
    fly sprites grants create nt-fork-self -o YOUR_ORG --source nt-main --target nt-main/sprite.fork
