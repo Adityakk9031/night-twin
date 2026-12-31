@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates  # Escapes all values in .html templates.
 from pydantic import BaseModel
 
+from . import mail
 from . import report as reports
 from .agent import Agent
 from .answers import Answers
@@ -222,5 +223,5 @@ def __getattr__(name):  # Build the real app only when a server asks for it, not
         # A copy of nt-main starts the same services. It must never answer on the web.
         if on_sprite() and (found := Sprites().my_name()) != MAIN:
             raise SystemExit(f"The page only runs on {MAIN}. This is {found}.")
-        return create_app()
+        return create_app(mailbox=Mailbox(mail.fetch if on_sprite() else None))
     raise AttributeError(name)

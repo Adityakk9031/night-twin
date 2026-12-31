@@ -153,7 +153,7 @@ def read_parts(html):
 
 def hide_addresses(text):
     """Real email addresses never reach the page or the agent. Made-up .example ones may stay."""
-    return re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
+    return re.sub(r"[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+",
                   lambda m: m[0] if m[0].lower().rstrip(".").endswith(".example") else "[address hidden]", text)
 
 

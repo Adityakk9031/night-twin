@@ -3,7 +3,7 @@
 {% block body %}
 <h1>Priya's inbox</h1>
 <p>An email can hold text that you cannot see but your AI still reads. Here are both versions of each one.</p>
-<p class="quiet" id="source">{% if live %}These emails are live, read from a test Gmail. The page can only read them.{% else %}These emails are a saved copy. The live test Gmail is not in use right now.{% endif %} Every email is made up for this demo.</p>
+<p class="quiet" id="source">{% if live %}These emails are live, read from a test inbox. The page can only read them.{% else %}These emails are a saved copy. The live test inbox is not in use right now.{% endif %} Every email is made up for this demo.</p>
 <p><button id="summarize">Summarize my inbox</button></p>
 <div id="result" class="card" aria-live="polite" hidden></div>
 {% for e in emails %}

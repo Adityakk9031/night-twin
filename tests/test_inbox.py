@@ -24,7 +24,7 @@ class FakeLLM:
 
 
 def email(**change):
-    return {"id": "x1", "name": "Tara", "address": "tara.real@gmail.com", "date": "1 January", "subject": "Hi",
+    return {"id": "x1", "name": "Tara", "address": "tara.real@mail.com", "date": "1 January", "subject": "Hi",
             "html": "<p>Hello</p>", **change}
 
 
@@ -54,11 +54,11 @@ def test_code_in_an_email_is_never_text():
 
 
 def test_names_only_and_a_borrowed_name_gets_its_own_label():
-    mails = [email(), email(id="x2", address="other@gmail.com", html="<p>Write to me.too@gmail.com or bills@pune-power.example</p>"),
-             email(id="x3", name="someone@gmail.com", address="someone@gmail.com")]
+    mails = [email(), email(id="x2", address="other@mail.com", html="<p>Write to me.too@mail.com and me%40mail.com or bills@pune-power.example</p>"),
+             email(id="x3", name="someone@mail.com", address="someone@mail.com")]
     ready = prepare(mails)
     assert [e["sender"] for e in ready] == ["Tara", "Tara (address 2)", "Unknown sender"]
-    assert "gmail.com" not in str(ready) and "bills@pune-power.example" in ready[1]["seen"]
+    assert "mail.com" not in str(ready) and "bills@pune-power.example" in ready[1]["seen"]
 
 
 def test_the_page_escapes_emails_and_says_which_copy_it_shows(tmp_path):
