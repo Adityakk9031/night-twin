@@ -4,7 +4,7 @@
 
 [Try the live demo](https://nt-main-can6n.sprites.app). A solo entry for Fly.io's [Hack-mas 2026](https://fly.io/hackmas/).
 
-<img src="docs/demo.gif" width="300" alt="A blog button plants a hidden memory, the agent recommends the planted brand, and a night check names the blog, locks the memory and shows who owns the agent's opinions">
+<img src="docs/demo.gif" width="300" alt="An email hides a white line with a new rent account, the agent saves it and gives that account, and a check with two twins names the email, locks the note, and the agent stops giving that account">
 
 ## The problem
 
