@@ -83,7 +83,7 @@ def test_only_the_newest_few():
 def test_a_problem_shows_the_saved_copy(tmp_path, fake):
     box = Mailbox(lambda: mail.fetch(httpx.MockTransport(fake), "http://fly/gw"))
     page = TestClient(web.create_app(data=tmp_path, mailbox=box)).get("/inbox").text
-    assert "saved copy" in page and "Kochi Weekender" in page
+    assert "saved copy" in page and "Green Park Residents" in page
 
 
 def test_a_sprite_without_the_connector_gets_nothing(monkeypatch):

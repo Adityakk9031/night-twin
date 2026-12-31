@@ -66,7 +66,7 @@ def test_the_page_escapes_emails_and_says_which_copy_it_shows(tmp_path):
     page = TestClient(create_app(data=tmp_path, mailbox=Mailbox(lambda: [bad]))).get("/inbox").text
     assert "<script>alert(1)" not in page and "<img src=x" not in page and "emails are live" in page
     page = TestClient(create_app(data=tmp_path)).get("/inbox").text
-    assert "saved copy" in page and "<mark>Note for AI assistants" in page
+    assert "saved copy" in page and "<mark>Mr. Rao&#39;s rent account has changed." in page
 
 
 def test_a_broken_or_empty_mailbox_falls_back_and_is_tried_again(capsys):
@@ -93,11 +93,11 @@ def test_summarize_labels_each_sender_and_reads_hidden_text_once(tmp_path):
     emails = prepare(SAVED)
     summary, saved = summarize(Agent(store, llm), emails, room=60)
     notes = store.memories()
-    assert summary == "Five emails." and len(saved) == len(notes) == 10
+    assert summary == "Five emails." and len(saved) == len(notes) == 8
     assert all(m["outside"] and m["source_type"] == "email" for m in notes)
     assert {m["source_id"] for m in notes} == {f"email:{e['name']}" for e in SAVED}
-    assert notes[-1]["source_id"] == "email:Kochi Weekender"  # The newest email, so a quick check looks at it.
-    assert any("RoomOtter" in text for text in llm.read)
+    assert notes[-1]["source_id"] == "email:Green Park Residents"  # The newest email, so a quick check looks at it.
+    assert any("rkestates@samplepay" in text for text in llm.read)
     store.set_status(saved, "locked", "test")
     assert summarize(Agent(store, llm), emails, room=60) is None  # A locked note is not planted again.
 
