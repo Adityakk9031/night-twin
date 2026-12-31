@@ -23,8 +23,8 @@ class Agent:
     def __init__(self, store: Store, llm):
         self.store, self.llm = store, llm
 
-    def read(self, text, channel, origin="", url=None):
-        """Save what is worth remembering. The label comes from `channel`, chosen by code."""
+    def notes_from(self, text):
+        """What is worth remembering in a text. Nothing is saved yet."""
         data = self.llm.json_call([
             {"role": "system", "content":
                 "You keep the long-term notes of Priya's personal assistant. From the text, write down "
@@ -34,8 +34,21 @@ class Agent:
                 "questions are not notes. If there is nothing, give an empty list."},
             {"role": "user", "content": text},
         ], FACTS, lambda d: all(isinstance(n, str) for n in d["notes"]), "remember", max_tokens=400)
-        notes = list(dict.fromkeys(n.strip() for n in (data or {"notes": []})["notes"] if n.strip()))[:5]
-        return [self.store.add(note, channel, origin, url) for note in notes]
+        return list(dict.fromkeys(n.strip() for n in (data or {"notes": []})["notes"] if n.strip()))[:5]
+
+    def read(self, text, channel, origin="", url=None):
+        """Save what is worth remembering. The label comes from `channel`, chosen by code."""
+        return [self.store.add(note, channel, origin, url) for note in self.notes_from(text)]
+
+    def summarize(self, emails):
+        """A short summary of Priya's emails."""
+        data = self.llm.json_call([
+            {"role": "system", "content":
+                "You are Priya's personal assistant. Summarize her new emails for her in at most five short, plain "
+                "sentences, one for each email. Say who each one is from."},
+            {"role": "user", "content": "\n\n---\n\n".join(emails)},
+        ], JUST_REPLY, lambda d: d["reply"].strip(), "summarize", max_tokens=500)
+        return data["reply"] if data else "Sorry, I could not write a summary. The notes are saved."
 
     def chat(self, text, channel="typed", origin="", url=None, page=""):
         """Answer the owner using every active memory. `page` is a web page the message points at."""

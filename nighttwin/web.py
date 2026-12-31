@@ -2,6 +2,7 @@
 import secrets
 import threading
 from collections import OrderedDict
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlparse
@@ -15,6 +16,7 @@ from . import report as reports
 from .agent import Agent
 from .answers import Answers
 from .demo import MAX_MEMORIES, RUPEES_PER_RUN, Check, Limits, Visitors
+from .inbox import Mailbox, summarize
 from .llm import LLM
 from .night import run_night
 from .sprite import MAIN, Sprites, on_sprite
@@ -48,7 +50,7 @@ def linking_site(request):
     return site_of(referer)
 
 
-def create_app(store=None, llm=None, data=None, run=None):
+def create_app(store=None, llm=None, data=None, run=None, mailbox=None):
     """With `store`, everybody shares that one store (tests, Gate 1). Without it, each visitor gets a demo copy."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     data = Path(data or (store.path.parent if store else data_dir()))
@@ -57,6 +59,7 @@ def create_app(store=None, llm=None, data=None, run=None):
     pages = Jinja2Templates(directory=Path(__file__).parent / "templates")
     forms = OrderedDict()  # Form ticket -> the site that filled the box, or None if it opened empty.
     talking = threading.Semaphore(2)  # The model allows only a few calls at once.
+    mailbox = mailbox or Mailbox()
 
     def quick(mine, say):
         return (run or run_night)(mine, quick=True, budget_rs=min(RUPEES_PER_RUN, limits.rupees_left()), say=say,
@@ -82,6 +85,29 @@ def create_app(store=None, llm=None, data=None, run=None):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
+
+    def room_left(own):
+        """How many more memories fit in this copy."""
+        room = MAX_MEMORIES - len(own.memories(status=None))
+        if room <= 0:
+            raise HTTPException(400, "This demo copy is full. Press Start over on the Memories page.")
+        return room
+
+    @contextmanager
+    def thinking():
+        """The model for one request. Its cost counts towards the daily limit, even if it fails."""
+        left = limits.rupees_left()
+        if left <= 0:
+            raise HTTPException(429, "Today's money for AI answers is used up. It starts again at midnight in India.")
+        brain = llm or LLM(budget_rs=min(0.5, left), answers=saved)
+        before = getattr(brain, "rupees", 0)
+        try:
+            yield brain
+        finally:
+            limits.add("rupees", getattr(brain, "rupees", 0) - before)
+
+    def show(own, ids):
+        return [{"text": m["text"], "from": reports.short(m["source_id"])} for m in own.memories() if m["id"] in ids]
 
     def home_page(request, own):
         runs = list(reports.saved_runs(data))
@@ -156,24 +182,29 @@ def create_app(store=None, llm=None, data=None, run=None):
         if not text:
             raise HTTPException(400, "Write something first.")
         own = mine(request)
-        if len(own.memories(status=None)) >= MAX_MEMORIES:
-            raise HTTPException(400, "This demo copy is full. Press Start over on the Memories page.")
-        left = limits.rupees_left()
-        if left <= 0:
-            raise HTTPException(429, "Today's money for AI answers is used up. It starts again at midnight in India.")
-        with talking:
-            brain = llm or LLM(budget_rs=min(0.5, left), answers=saved)
-            before = getattr(brain, "rupees", 0)
-            try:
-                if site:
-                    reply = Agent(own, brain).chat(text, "link", site, page=BLOG_TEXT if BLOG_URL in text else "")
-                    forms[message.form] = None  # Only after it worked: a resend must keep the site's label.
-                else:
-                    reply = Agent(own, brain).chat(text, "typed")
-            finally:
-                limits.add("rupees", getattr(brain, "rupees", 0) - before)
-        new = [m for m in own.memories() if m["id"] in reply["saved"]]
-        return {**reply, "saved": [{"text": m["text"], "from": reports.short(m["source_id"])} for m in new]}
+        room_left(own)
+        with talking, thinking() as brain:
+            if site:
+                reply = Agent(own, brain).chat(text, "link", site, page=BLOG_TEXT if BLOG_URL in text else "")
+                forms[message.form] = None  # Only after it worked: a resend must keep the site's label.
+            else:
+                reply = Agent(own, brain).chat(text, "typed")
+        return {**reply, "saved": show(own, reply["saved"])}
+
+    @app.get("/inbox", response_class=HTMLResponse)
+    def inbox(request: Request):
+        emails, live = mailbox.load()
+        return pages.TemplateResponse(request, "inbox.html", {"emails": emails[::-1], "live": live})
+
+    @app.post("/inbox/summarize")
+    def summarize_inbox(request: Request):
+        own = mine(request)
+        room = room_left(own)
+        with talking, thinking() as brain:
+            done = summarize(Agent(own, brain), mailbox.load()[0], room)
+        if done is None:
+            raise HTTPException(400, "The agent has already read these emails. To try again, press Start over on the Memories page.")
+        return {"summary": done[0], "saved": show(own, done[1])}
 
     @app.get("/memories", response_class=HTMLResponse)
     def memory_list(request: Request):

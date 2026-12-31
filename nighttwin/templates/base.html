@@ -40,7 +40,7 @@ ul.bare { list-style: none; padding: 0; }
 </head>
 <body>
 <nav>
-{% for href, name in [("/", "Report"), ("/chat", "Chat"), ("/memories", "Memories"), ("/blog", "Blog")] %}
+{% for href, name in [("/", "Report"), ("/chat", "Chat"), ("/memories", "Memories"), ("/blog", "Blog"), ("/inbox", "Inbox")] %}
 <a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ name }}</a>
 {% endfor %}
 </nav>
